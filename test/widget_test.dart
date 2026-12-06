@@ -281,4 +281,300 @@ void main() {
     expect(find.byKey(const Key('delivery-total-price')), findsOneWidget);
     expect(find.byKey(const Key('delivery-side-card-0')), findsOneWidget);
   });
+
+  testWidgets('FR-12: 배달 동일 조건 메뉴가 2개일 때 다른 메뉴 클릭 시 연속 중복되지 않고 사이드 선택이 초기화된다', (
+    tester,
+  ) async {
+    const secondDeliveryMenu = MenuData(
+      name: '매운 닭발',
+      category: '배달',
+      time: '저녁',
+      mainPrice: 14000,
+      minOrderPrice: 15000,
+      infoTitle: '🔥 최고의 사이드 꿀조합',
+      infoContent: '추천 사이드 메뉴:\n• 날치알 주먹밥',
+      sideItems: [
+        DeliverySideItem(
+          name: '날치알 주먹밥',
+          description: '매운맛을 잡아주는 주먹밥',
+          price: 4000,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MenuRouletteScreen(
+          menuList: [sampleDeliveryMenu, secondDeliveryMenu],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('저녁 🌙'));
+    await tester.tap(find.text('배달 🛵'));
+    await tester.pump();
+    await tester.tap(find.text('메뉴 추천받기'));
+    await tester.pumpAndSettle();
+
+    var previousName = tester
+        .widget<Text>(find.byKey(const Key('recommended-menu-name')))
+        .data;
+    expect(previousName, isNotNull);
+
+    for (int i = 0; i < 10; i++) {
+      await tapSideCard(tester, 0);
+      expect(find.text('1개 선택됨'), findsOneWidget);
+
+      await tester.tap(find.text('다른 메뉴'));
+      await tester.pump();
+
+      final currentName = tester
+          .widget<Text>(find.byKey(const Key('recommended-menu-name')))
+          .data;
+      expect(currentName, isNot(equals(previousName)));
+      expect(find.text('탭해서 선택'), findsOneWidget);
+      previousName = currentName;
+    }
+  });
+
+  testWidgets('FR-12: 집밥 동일 조건 메뉴가 2개일 때 다른 메뉴 클릭 시 연속 중복되지 않고 배지·태그가 유지된다', (
+    tester,
+  ) async {
+    const secondHomeMenu = MenuData(
+      name: '참치치즈김치볶음밥',
+      category: '집밥',
+      time: '점심',
+      cookingTime: '15분',
+      difficulty: '쉬움',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 밥 1공기, 참치 1캔\n'
+          '소스: 고추장 0.5스푼, 참기름 1스푼\n\n'
+          '1. 김치와 참치를 볶습니다.\n'
+          '2. 밥과 치즈를 올려 완성합니다.',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MenuRouletteScreen(menuList: [sampleHomeMenu, secondHomeMenu]),
+      ),
+    );
+
+    await tester.tap(find.text('점심 ☀️'));
+    await tester.tap(find.text('집밥 🍳'));
+    await tester.pump();
+    await tester.tap(find.text('메뉴 추천받기'));
+    await tester.pumpAndSettle();
+
+    var previousName = tester
+        .widget<Text>(find.byKey(const Key('recommended-menu-name')))
+        .data;
+    expect(previousName, isNotNull);
+
+    for (int i = 0; i < 10; i++) {
+      await tester.tap(find.text('다른 메뉴'));
+      await tester.pump();
+
+      final currentName = tester
+          .widget<Text>(find.byKey(const Key('recommended-menu-name')))
+          .data;
+      expect(currentName, isNot(equals(previousName)));
+      expect(find.text('준비할 재료'), findsOneWidget);
+      expect(find.text('소스 및 양념'), findsOneWidget);
+      expect(find.text('난이도 쉬움'), findsOneWidget);
+      previousName = currentName;
+    }
+  });
+
+  testWidgets('FR-12: 동일 조건 메뉴가 3개 이상일 때도 다른 메뉴 클릭 시 직전 메뉴가 연속 중복되지 않는다', (
+    tester,
+  ) async {
+    const thirdHomeMenu = MenuData(
+      name: '간장 계란 볶음밥',
+      category: '집밥',
+      time: '점심',
+      cookingTime: '12분',
+      difficulty: '쉬움',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 밥 1공기, 달걀 2개\n'
+          '소스: 진간장 1스푼\n\n'
+          '1. 달걀을 스크램블합니다.\n'
+          '2. 밥과 간장을 넣고 볶습니다.',
+    );
+    const secondHomeMenu = MenuData(
+      name: '참치치즈김치볶음밥',
+      category: '집밥',
+      time: '점심',
+      cookingTime: '15분',
+      difficulty: '쉬움',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 밥 1공기, 참치 1캔\n'
+          '소스: 고추장 0.5스푼\n\n'
+          '1. 김치와 참치를 볶습니다.',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MenuRouletteScreen(
+          menuList: [sampleHomeMenu, secondHomeMenu, thirdHomeMenu],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('점심 ☀️'));
+    await tester.tap(find.text('집밥 🍳'));
+    await tester.pump();
+    await tester.tap(find.text('메뉴 추천받기'));
+    await tester.pumpAndSettle();
+
+    var previousName = tester
+        .widget<Text>(find.byKey(const Key('recommended-menu-name')))
+        .data;
+
+    for (int i = 0; i < 15; i++) {
+      await tester.tap(find.text('다른 메뉴'));
+      await tester.pump();
+
+      final currentName = tester
+          .widget<Text>(find.byKey(const Key('recommended-menu-name')))
+          .data;
+      expect(currentName, isNot(equals(previousName)));
+      previousName = currentName;
+    }
+  });
+
+  testWidgets('경계 사례: 조건에 일치하는 메뉴가 0개이면 안내 문구를 표시한다', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: MenuRouletteScreen(menuList: [sampleHomeMenu])),
+    );
+
+    await tester.tap(find.text('저녁 🌙'));
+    await tester.tap(find.text('배달 🛵'));
+    await tester.pump();
+    await tester.tap(find.text('메뉴 추천받기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('해당 조건에 일치하는 메뉴가 없어요!'), findsOneWidget);
+  });
+
+  test('기본 메뉴 데이터셋은 조합별 5종씩 총 20종이며 기존 8종과 집밥·배달 규격을 모두 충족한다', () {
+    const menus = MenuRouletteScreen.defaultMenuList;
+
+    expect(menus.length, 20);
+
+    final names = menus.map((menu) => menu.name).toSet();
+    expect(names.length, 20);
+
+    const originalEightNames = [
+      '버터 간장계란밥',
+      '참치치즈김치볶음밥',
+      '차돌된장찌개',
+      '목살 김치찌개',
+      '짜장면 + 탕수육',
+      '수제 돈카츠 정식',
+      '매운 닭발',
+      '국물 떡볶이와 튀김',
+    ];
+    for (final originalName in originalEightNames) {
+      expect(names.contains(originalName), isTrue);
+    }
+
+    expect(menus.where((m) => m.time == '점심' && m.category == '집밥').length, 5);
+    expect(menus.where((m) => m.time == '저녁' && m.category == '집밥').length, 5);
+    expect(menus.where((m) => m.time == '점심' && m.category == '배달').length, 5);
+    expect(menus.where((m) => m.time == '저녁' && m.category == '배달').length, 5);
+
+    for (final menu in menus.where((m) => m.category == '집밥')) {
+      expect(menu.cookingTime, isNotNull);
+      expect(menu.cookingTime!.trim().isNotEmpty, isTrue);
+      expect(menu.difficulty, isNotNull);
+      expect(menu.difficulty!.trim().isNotEmpty, isTrue);
+      expect(menu.infoContent.contains('재료:'), isTrue);
+      expect(menu.infoContent.contains('소스:'), isTrue);
+      expect(menu.infoContent.contains('\n\n'), isTrue);
+
+      final parts = menu.infoContent.split('\n\n');
+      expect(parts.length, greaterThanOrEqualTo(2));
+      expect(parts[1].trim().isNotEmpty, isTrue);
+
+      final topLines = parts[0].split('\n');
+      expect(topLines.length, greaterThanOrEqualTo(2));
+      final ingredients = topLines[0]
+          .replaceAll('재료:', '')
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final sauces = topLines[1]
+          .replaceAll('소스:', '')
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      expect(ingredients, isNotEmpty);
+      expect(sauces, isNotEmpty);
+    }
+
+    for (final menu in menus.where((m) => m.category == '배달')) {
+      expect(menu.mainPrice, isNotNull);
+      expect(menu.mainPrice!, greaterThan(0));
+      expect(menu.minOrderPrice, isNotNull);
+      expect(menu.minOrderPrice!, greaterThan(0));
+      expect(menu.sideItems.length, greaterThanOrEqualTo(3));
+      for (final side in menu.sideItems) {
+        expect(side.name.trim().isNotEmpty, isTrue);
+        expect(side.description.trim().isNotEmpty, isTrue);
+        expect(side.price, greaterThan(0));
+      }
+    }
+  });
+
+  testWidgets('기본 앱(MyApp) 4개 조합 모두 정상 렌더링되고 다른 메뉴 클릭 시 연속 중복되지 않는다', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+
+    const combinations = [
+      ('점심 ☀️', '집밥 🍳', true),
+      ('저녁 🌙', '집밥 🍳', true),
+      ('점심 ☀️', '배달 🛵', false),
+      ('저녁 🌙', '배달 🛵', false),
+    ];
+
+    for (final (timeLabel, categoryLabel, isHome) in combinations) {
+      await tester.tap(find.text(timeLabel));
+      await tester.tap(find.text(categoryLabel));
+      await tester.pump();
+      await tester.tap(find.text('메뉴 추천받기'));
+      await tester.pumpAndSettle();
+
+      final firstName = tester
+          .widget<Text>(find.byKey(const Key('recommended-menu-name')))
+          .data;
+      expect(firstName, isNotNull);
+
+      if (isHome) {
+        expect(find.text('준비할 재료'), findsOneWidget);
+        expect(find.text('소스 및 양념'), findsOneWidget);
+      } else {
+        expect(find.byKey(const Key('delivery-total-price')), findsOneWidget);
+        expect(find.byKey(const Key('delivery-side-card-0')), findsOneWidget);
+        expect(find.byKey(const Key('delivery-side-card-2')), findsOneWidget);
+      }
+
+      await tester.tap(find.text('다른 메뉴'));
+      await tester.pump();
+
+      final secondName = tester
+          .widget<Text>(find.byKey(const Key('recommended-menu-name')))
+          .data;
+      expect(secondName, isNot(equals(firstName)));
+
+      await tester.tap(find.text('처음으로'));
+      await tester.pump();
+      expect(find.text('1. 시간대를 선택하세요'), findsOneWidget);
+    }
+  });
 }

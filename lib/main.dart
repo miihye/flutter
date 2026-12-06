@@ -83,19 +83,7 @@ class MenuRouletteScreen extends StatefulWidget {
 
   const MenuRouletteScreen({super.key, this.menuList});
 
-  @override
-  State<MenuRouletteScreen> createState() => _MenuRouletteScreenState();
-}
-
-class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
-  final List<bool> _selectedTime = [false, false];
-  final List<bool> _selectedCategory = [false, false];
-  final Set<int> _selectedSideIndices = {};
-
-  MenuData? _recommendedMenu;
-  bool _hasSearched = false;
-
-  static const List<MenuData> _defaultMenuList = [
+  static const List<MenuData> defaultMenuList = [
     MenuData(
       name: '버터 간장계란밥',
       category: '집밥',
@@ -129,6 +117,54 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
           '5. 밥을 가운데로 모아 모짜렐라 치즈를 듬뿍 올리고 뚜껑을 덮어 1~2분간 녹여냅니다.',
     ),
     MenuData(
+      name: '스팸 마요 덮밥',
+      category: '집밥',
+      time: '점심',
+      cookingTime: '12분',
+      difficulty: '쉬움',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 밥 1공기, 스팸 100g, 달걀 2개, 양파 1/4개, 부순 김가루 1줌, 식용유 1스푼\n'
+          '소스: 진간장 1.5스푼, 올리고당 1스푼, 맛술 1스푼, 마요네즈 1.5스푼\n\n'
+          '1. 스팸은 작은 주사위 모양으로 썰고, 양파는 얇게 채 썰어 준비합니다.\n'
+          '2. 팬에 식용유를 두르고 달걀 2개를 부드럽게 스크램블해 덜어둡니다.\n'
+          '3. 같은 팬에 스팸과 양파를 노릇하게 볶다가 진간장, 올리고당, 맛술을 넣어 조립니다.\n'
+          '4. 그릇에 따뜻한 밥을 담고 스크램블 달걀과 간장 스팸 양파를 올립니다.\n'
+          '5. 마요네즈를 지그재그로 뿌리고 김가루를 듬뿍 올려 비벼 드세요.',
+    ),
+    MenuData(
+      name: '계란 토마토 볶음',
+      category: '집밥',
+      time: '점심',
+      cookingTime: '10분',
+      difficulty: '쉬움',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 달걀 3개, 완숙 토마토 2개, 대파 1/2대, 식용유 2스푼, 밥 1공기\n'
+          '소스: 굴소스 0.5스푼, 케첩 1스푼, 설탕 0.5스푼, 소금 한 꼬집, 후추 약간\n\n'
+          '1. 토마토는 한입 크기로 썰고, 달걀은 소금 한 꼬집을 넣어 잘 풀어줍니다.\n'
+          '2. 달궈진 팬에 식용유를 두르고 달걀을 몽글몽글하게 80%만 익혀 따로 빼둡니다.\n'
+          '3. 팬에 송송 썬 대파와 토마토를 넣고 센 불에서 살짝 볶아즙을 냅니다.\n'
+          '4. 굴소스, 케첩, 설탕을 넣어 간을 맞추고 익혀둔 달걀을 다시 넣습니다.\n'
+          '5. 후추를 살짝 뿌려 가볍게 섞은 뒤 따뜻한 밥 위에 덮어 즐기세요.',
+    ),
+    MenuData(
+      name: '대패삼겹 간장덮밥',
+      category: '집밥',
+      time: '점심',
+      cookingTime: '15분',
+      difficulty: '쉬움',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 밥 1공기, 대패삼겹살 150g, 양파 1/2개, 대파 1/2대, 달걀 노른자 1개\n'
+          '소스: 진간장 2스푼, 맛술 1스푼, 설탕 1스푼, 다진 마늘 0.5스푼, 후추 약간\n\n'
+          '1. 양파는 채 썰고 대파는 송송 썰어 준비하며, 소스 재료를 미리 섞어둡니다.\n'
+          '2. 달궈진 팬에 대패삼겹살을 올려 노릇하게 굽고 과한 기름은 키친타월로 닦아냅니다.\n'
+          '3. 채 썬 양파를 넣어 투명해질 때까지 고기와 함께 볶습니다.\n'
+          '4. 섞어둔 간장 소스를 부어 윤기 나게 졸여줍니다.\n'
+          '5. 밥 위에 고기와 양파를 수북이 올리고 대파와 달걀 노른자를 얹어 완성합니다.',
+    ),
+    MenuData(
       name: '차돌된장찌개',
       category: '집밥',
       time: '저녁',
@@ -159,6 +195,54 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
           '3. 쌀뜨물을 붓고 국간장, 고춧가루, 다진 마늘을 넣어줍니다.\n'
           '4. 중약불에서 15분 이상 푹 끓여 고기와 김치의 깊은 맛을 우려냅니다.\n'
           '5. 새우젓으로 부족한 간을 맞추고, 두부, 대파, 청양고추를 얹어 5분 더 끓입니다.',
+    ),
+    MenuData(
+      name: '제육볶음',
+      category: '집밥',
+      time: '저녁',
+      cookingTime: '20분',
+      difficulty: '보통',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 돼지 앞다리살 250g, 양파 1/2개, 대파 1대, 당근 1/4개, 청양고추 1개, 식용유 1스푼\n'
+          '소스: 고추장 1.5스푼, 고춧가루 1.5스푼, 진간장 2스푼, 설탕 1스푼, 다진 마늘 1스푼, 참기름 1스푼\n\n'
+          '1. 볼에 고추장, 고춧가루, 진간장, 설탕, 다진 마늘을 섞어 양념장을 만듭니다.\n'
+          '2. 돼지 앞다리살에 양념장을 넣고 조물조물 버무려 5분간 재워둡니다.\n'
+          '3. 달궈진 팬에 식용유를 두르고 양념한 고기를 센 불에서 먼저 볶아줍니다.\n'
+          '4. 고기가 반쯤 익으면 썰어둔 양파, 당근, 대파, 청양고추를 넣고 빠르게 볶습니다.\n'
+          '5. 불을 끄기 직전 참기름 1스푼을 둘러 윤기와 고소함을 더해 마무리합니다.',
+    ),
+    MenuData(
+      name: '소고기 미역국',
+      category: '집밥',
+      time: '저녁',
+      cookingTime: '30분',
+      difficulty: '보통',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 국거리용 소고기 150g, 건미역 20g, 물 1000ml, 참기름 1.5스푼\n'
+          '소스: 국간장 2스푼, 다진 마늘 1스푼, 액젓 0.5스푼, 소금 약간\n\n'
+          '1. 건미역을 찬물에 15분간 불린 뒤 물기를 꼭 짜고 먹기 좋은 크기로 자릅니다.\n'
+          '2. 냄비에 참기름을 두르고 소고기를 넣어 겉면이 익을 때까지 중불로 볶습니다.\n'
+          '3. 불린 미역과 국간장 1스푼을 넣고 미역이 부드러워질 때까지 2분간 함께 볶습니다.\n'
+          '4. 물 1000ml와 다진 마늘을 붓고 센 불에서 끓이다가 중약불로 15분간 푹 끓입니다.\n'
+          '5. 남은 국간장과 액젓, 소금으로 입맛에 맞게 간을 맞춰 완성합니다.',
+    ),
+    MenuData(
+      name: '감자 고추장찌개',
+      category: '집밥',
+      time: '저녁',
+      cookingTime: '25분',
+      difficulty: '보통',
+      infoTitle: '💡 재료 및 상세 조리법',
+      infoContent:
+          '재료: 감자 2개, 돼지고기 앞다리살 150g, 애호박 1/3개, 양파 1/2개, 두부 1/2모, 대파 1/2대, 물 500ml\n'
+          '소스: 고추장 2스푼, 고춧가루 1스푼, 국간장 1스푼, 다진 마늘 1스푼, 설탕 0.5스푼\n\n'
+          '1. 감자, 애호박, 양파, 두부는 한입 크기로 깍둑 썰어 준비합니다.\n'
+          '2. 냄비에 돼지고기와 고추장 2스푼을 먼저 넣고 중불에서 고루 볶아 감칠맛을 냅니다.\n'
+          '3. 물 500ml와 감자를 넣고 감자가 반쯤 익을 때까지 10분간 끓입니다.\n'
+          '4. 애호박, 양파, 고춧가루, 국간장, 다진 마늘, 설탕을 넣고 걸쭉해지게 끓입니다.\n'
+          '5. 마지막으로 두부와 대파를 올려 3분간 더 끓여 뜨끈하게 마무리합니다.',
     ),
     MenuData(
       name: '짜장면 + 탕수육',
@@ -227,6 +311,96 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
       ],
     ),
     MenuData(
+      name: '직화 제육 도시락',
+      category: '배달',
+      time: '점심',
+      mainPrice: 11500,
+      minOrderPrice: 15000,
+      infoTitle: '🔥 최고의 사이드 꿀조합',
+      infoContent:
+          '추천 사이드 메뉴:\n'
+          '• 매콤한 불향을 부드럽게 감싸줄 구수한 미니 된장국\n'
+          '• 반숙 노른자를 톡 터뜨려 비벼 먹는 계란후라이 추가\n'
+          '• 바삭하게 구워 한 끼 만족도를 높여주는 미니 김치전',
+      sideItems: [
+        DeliverySideItem(
+          name: '미니 된장국',
+          description: '매콤한 불향을 부드럽게 감싸줄 구수한 된장국',
+          price: 2000,
+        ),
+        DeliverySideItem(
+          name: '계란후라이 추가 (2개)',
+          description: '반숙 노른자를 톡 터뜨려 비벼 먹는 계란후라이',
+          price: 2000,
+        ),
+        DeliverySideItem(
+          name: '미니 김치전',
+          description: '바삭하게 구워 한 끼 만족도를 높여주는 김치전',
+          price: 3500,
+        ),
+      ],
+    ),
+    MenuData(
+      name: '프리미엄 김밥 + 라볶이 세트',
+      category: '배달',
+      time: '점심',
+      mainPrice: 11000,
+      minOrderPrice: 15000,
+      infoTitle: '🔥 최고의 사이드 꿀조합',
+      infoContent:
+          '추천 사이드 메뉴:\n'
+          '• 라볶이 국물에 푹 찍어 먹는 바삭한 김말이 튀김\n'
+          '• 분식 세트의 완성도를 채워줄 쫄깃한 찰순대 (소)\n'
+          '• 입안을 따뜻하게 풀어줄 진한 오뎅 국물 추가',
+      sideItems: [
+        DeliverySideItem(
+          name: '바삭한 김말이 튀김 (4개)',
+          description: '라볶이 국물에 푹 찍어 먹는 바삭한 김말이',
+          price: 3000,
+        ),
+        DeliverySideItem(
+          name: '찰순대 (소)',
+          description: '분식 세트의 완성도를 채워줄 쫄깃한 찰순대',
+          price: 4000,
+        ),
+        DeliverySideItem(
+          name: '오뎅 국물 추가',
+          description: '입안을 따뜻하게 풀어줄 진한 어묵 국물',
+          price: 1500,
+        ),
+      ],
+    ),
+    MenuData(
+      name: '연어 포케 볼',
+      category: '배달',
+      time: '점심',
+      mainPrice: 13500,
+      minOrderPrice: 15000,
+      infoTitle: '🔥 최고의 사이드 꿀조합',
+      infoContent:
+          '추천 사이드 메뉴:\n'
+          '• 신선한 연어와 찰떡궁합인 부드러운 아보카도 토핑 추가\n'
+          '• 차가운 포케와 균형을 맞춰줄 따뜻한 미소된장국\n'
+          '• 깔끔하게 입가심하기 좋은 제로 콜라',
+      sideItems: [
+        DeliverySideItem(
+          name: '아보카도 토핑 추가',
+          description: '신선한 연어와 찰떡궁합인 부드러운 아보카도',
+          price: 2500,
+        ),
+        DeliverySideItem(
+          name: '미소된장국',
+          description: '포케와 균형을 맞춰줄 따뜻한 미소된장국',
+          price: 1500,
+        ),
+        DeliverySideItem(
+          name: '제로 콜라 (355ml)',
+          description: '깔끔하게 입가심하기 좋은 시원한 제로 콜라',
+          price: 2000,
+        ),
+      ],
+    ),
+    MenuData(
       name: '매운 닭발',
       category: '배달',
       time: '저녁',
@@ -286,9 +460,112 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
         ),
       ],
     ),
+    MenuData(
+      name: '1인 마라탕',
+      category: '배달',
+      time: '저녁',
+      mainPrice: 12000,
+      minOrderPrice: 15000,
+      infoTitle: '🔥 최고의 사이드 꿀조합',
+      infoContent:
+          '추천 사이드 메뉴:\n'
+          '• 얼얼한 마라 국물과 최고의 밸런스를 이루는 새콤달콤 미니 꿔바로우\n'
+          '• 쫀득한 식감을 한층 살려줄 분모자·중국당면 추가\n'
+          '• 마라 국물과 번갈아 먹기 좋은 고슬고슬 계란볶음밥',
+      sideItems: [
+        DeliverySideItem(
+          name: '미니 꿔바로우',
+          description: '얼얼한 국물과 완벽한 조화의 새콤달콤 꿔바로우',
+          price: 5000,
+        ),
+        DeliverySideItem(
+          name: '분모자·중국당면 추가',
+          description: '쫀득한 식감을 한층 살려줄 인기 사리 추가',
+          price: 2500,
+        ),
+        DeliverySideItem(
+          name: '계란볶음밥 (소)',
+          description: '마라 국물과 번갈아 먹기 좋은 고슬고슬 볶음밥',
+          price: 3500,
+        ),
+      ],
+    ),
+    MenuData(
+      name: '1인 보쌈 정식',
+      category: '배달',
+      time: '저녁',
+      mainPrice: 13500,
+      minOrderPrice: 15000,
+      infoTitle: '🔥 최고의 사이드 꿀조합',
+      infoContent:
+          '추천 사이드 메뉴:\n'
+          '• 부드러운 수육을 싸 먹으면 꿀맛인 새콤달콤 미니 비빔 막국수\n'
+          '• 아삭한 식감으로 느끼함을 잡아줄 보쌈김치·무말랭이 추가\n'
+          '• 든든한 저녁 식사로 마무리해 줄 구수한 된장찌개',
+      sideItems: [
+        DeliverySideItem(
+          name: '미니 비빔 막국수',
+          description: '부드러운 수육을 싸 먹으면 꿀맛인 비빔 막국수',
+          price: 4500,
+        ),
+        DeliverySideItem(
+          name: '보쌈김치·무말랭이 추가',
+          description: '아삭한 식감으로 느끼함을 잡아줄 김치·무말랭이',
+          price: 2500,
+        ),
+        DeliverySideItem(
+          name: '구수한 된장찌개',
+          description: '든든한 저녁 식사로 마무리해 줄 된장찌개',
+          price: 3000,
+        ),
+      ],
+    ),
+    MenuData(
+      name: '순살 양념치킨 1인 세트',
+      category: '배달',
+      time: '저녁',
+      mainPrice: 13000,
+      minOrderPrice: 15000,
+      infoTitle: '🔥 최고의 사이드 꿀조합',
+      infoContent:
+          '추천 사이드 메뉴:\n'
+          '• 겉바속촉 쭉 늘어나는 고소한 모짜렐라 치즈볼 (4개)\n'
+          '• 양념 소스에 찍어 먹기 좋은 바삭한 케이준 감자튀김\n'
+          '• 치킨의 완성도를 높여줄 시원한 콜라 (500ml)',
+      sideItems: [
+        DeliverySideItem(
+          name: '모짜렐라 치즈볼 (4개)',
+          description: '겉바속촉 쭉 늘어나는 고소한 모짜렐라 치즈볼',
+          price: 4000,
+        ),
+        DeliverySideItem(
+          name: '케이준 감자튀김',
+          description: '양념 소스에 찍어 먹기 좋은 바삭한 감자튀김',
+          price: 3500,
+        ),
+        DeliverySideItem(
+          name: '콜라 (500ml)',
+          description: '치킨의 완성도를 높여줄 시원한 탄산음료',
+          price: 2000,
+        ),
+      ],
+    ),
   ];
 
-  List<MenuData> get _menuList => widget.menuList ?? _defaultMenuList;
+  @override
+  State<MenuRouletteScreen> createState() => _MenuRouletteScreenState();
+}
+
+class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
+  final List<bool> _selectedTime = [false, false];
+  final List<bool> _selectedCategory = [false, false];
+  final Set<int> _selectedSideIndices = {};
+
+  MenuData? _recommendedMenu;
+  bool _hasSearched = false;
+
+  List<MenuData> get _menuList =>
+      widget.menuList ?? MenuRouletteScreen.defaultMenuList;
 
   void _recommendMenu() {
     if (!_selectedTime.contains(true) || !_selectedCategory.contains(true)) {
@@ -317,12 +594,25 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
           menu.category == selectedCategoryStr;
     }).toList();
 
+    final previousMenu = _recommendedMenu;
+    final List<MenuData> candidates;
+    if (filteredList.length > 1 && previousMenu != null) {
+      final nonDuplicateList = filteredList
+          .where((menu) => menu.name != previousMenu.name)
+          .toList();
+      candidates = nonDuplicateList.isNotEmpty
+          ? nonDuplicateList
+          : List<MenuData>.from(filteredList);
+    } else {
+      candidates = List<MenuData>.from(filteredList);
+    }
+
     setState(() {
       _hasSearched = true;
       _selectedSideIndices.clear();
-      if (filteredList.isNotEmpty) {
-        filteredList.shuffle();
-        _recommendedMenu = filteredList.first;
+      if (candidates.isNotEmpty) {
+        candidates.shuffle();
+        _recommendedMenu = candidates.first;
       } else {
         _recommendedMenu = null;
       }
@@ -1075,6 +1365,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                             const SizedBox(height: 10),
                             Text(
                               _recommendedMenu!.name,
+                              key: const Key('recommended-menu-name'),
                               style: const TextStyle(
                                 fontSize: 30,
                                 fontWeight: FontWeight.w900,
@@ -1239,4 +1530,3 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
     );
   }
 }
-
