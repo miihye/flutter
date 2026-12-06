@@ -83,4 +83,6 @@ PS C:\Users\Zzang\my_first_app>
 
 ### 4.2 스킬 경로 및 변경 커밋
 - **스킬 경로:** `.agents/skills/prd-check`
-- **변경 커밋:** https://github.com/miihye/flutter/commit/21e97ac
+- **변경 커밋:**
+  - 위젯 테스트 및 앱 구현 커밋: https://github.com/miihye/flutter/commit/23f0f15
+  - 13주차 과제 정리 및 실행 근거 커밋: https://github.com/miihye/flutter/commit/21e97ac
