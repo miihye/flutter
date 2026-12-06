@@ -1,17 +1,12 @@
-# my_first_app
+# Flutter 프로젝트 — 뭐 먹지? (`my_first_app`)
 
-A new Flutter project.
+- **학번:** 2025136004
+- **이름:** 장미혜
+- **저장소:** https://github.com/miihye/flutter
 
-## Getting Started
+## 프로젝트 소개
+결정 피로 해소 및 2차 고민 차단을 위한 초간단 식사 추천 Flutter 앱 **「뭐 먹지?」** 저장소입니다.
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 주요 제출 문서
+- **PRD 문서:** `lib/week12/PRD.md`
+- **13주차 과제:** `과제/13주차/README.md`
