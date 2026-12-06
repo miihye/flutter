@@ -83,4 +83,4 @@ PS C:\Users\Zzang\my_first_app>
 
 ### 4.2 스킬 경로 및 변경 커밋
 - **스킬 경로:** `.agents/skills/prd-check`
-- **변경 커밋:** `깃허브_푸시_후_커밋_링크_붙여넣기`
+- **변경 커밋:** https://github.com/miihye/flutter/commit/21e97ac
