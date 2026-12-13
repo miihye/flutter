@@ -1,23 +1,35 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color background = Color(0xFFFFFBF5);
+  static const Color primaryOlive = Color(0xFF627A4D);
+  static const Color primaryOliveDark = Color(0xFF4E633D);
+  static const Color background = Color(0xFFF5F2E8);
+  static const Color selectedSurface = Color(0xFFE4E9D8);
   static const Color cardBackground = Color(0xFFFFFFFF);
-  static const Color primaryOrange = Color(0xFFF97316);
-  static const Color successGreen = Color(0xFF52855B);
-  static const Color textPrimary = Color(0xFF333333);
-  static const Color textSecondary = Color(0xFF666666);
-  static const Color textMuted = Color(0xFF888888);
+  static const Color accentGold = Color(0xFFDDA65A);
+  static const Color textPrimary = Color(0xFF343D2D);
+  static const Color textSecondary = Color(0xFF73776B);
+  static const Color textMuted = Color(0xFF8C9084);
+  static const Color border = Color(0xFFE2DFD5);
   static const Color allergyRed = Color(0xFFC62828);
-  static const Color deliveryBlue = Color(0xFF1D4ED8);
+  static const Color deliveryBlue = Color(0xFF4A6B82);
   static const double maxContentWidth = 600.0;
+
+  static List<BoxShadow> get softCardShadow => [
+    BoxShadow(
+      color: textPrimary.withValues(alpha: 0.05),
+      blurRadius: 14,
+      offset: const Offset(0, 4),
+    ),
+  ];
 
   static ThemeData buildTheme() {
     return ThemeData(
       scaffoldBackgroundColor: background,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: primaryOrange,
-        primary: primaryOrange,
+        seedColor: primaryOlive,
+        primary: primaryOlive,
+        secondary: accentGold,
         surface: cardBackground,
       ),
       appBarTheme: const AppBarTheme(
@@ -51,4 +63,3 @@ class ResponsiveContentContainer extends StatelessWidget {
     );
   }
 }
-

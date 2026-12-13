@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_first_app/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,28 +28,14 @@ void main() {
     name: '국물 떡볶이와 튀김',
     category: '배달',
     time: '저녁',
-    mainPrice: 11000,
-    minOrderPrice: 15000,
     mainIngredients: ['밀떡', '어묵'],
     seasonings: ['고추장'],
     infoTitle: '🔥 최고의 사이드 꿀조합',
     infoContent: '추천 사이드 메뉴:\n• 바삭한 모둠 튀김\n• 쿨피스',
     sideItems: [
-      DeliverySideItem(
-        name: '바삭한 모둠 튀김',
-        description: '국물에 푹 찍어 먹을 모둠 튀김',
-        price: 4000,
-      ),
-      DeliverySideItem(
-        name: '쿨피스 (930ml)',
-        description: '매운맛을 달래줄 쿨피스',
-        price: 2000,
-      ),
-      DeliverySideItem(
-        name: '참치마요 컵밥',
-        description: '국물에 비벼 먹는 컵밥',
-        price: 4500,
-      ),
+      DeliverySideItem(name: '바삭한 모둠 튀김', description: '국물에 푹 찍어 먹을 모둠 튀김'),
+      DeliverySideItem(name: '쿨피스 (930ml)', description: '매운맛을 달래줄 쿨피스'),
+      DeliverySideItem(name: '참치마요 컵밥', description: '국물에 비벼 먹는 컵밥'),
     ],
   );
 
@@ -77,13 +64,13 @@ void main() {
   testWidgets('1. AC-01: 조건 미선택 시 화면 전환을 차단하고 안내 스낵바를 표시한다', (tester) async {
     await tester.pumpWidget(const MyApp());
 
-    await tester.tap(find.text('점심'));
+    await tapWidget(tester, find.text('점심'));
     await tester.pump();
 
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     expect(find.text('시간대와 식사 방식을 모두 선택해주세요!'), findsOneWidget);
-    expect(find.text('1. 시간대를 선택하세요'), findsOneWidget);
+    expect(find.text('언제 먹을까요?'), findsOneWidget);
   });
 
   testWidgets('2. AC-02/AC-03/FR-06: 집밥 추천 시 상단 조리 시간·난이도 배지와 재료/소스 칩을 표시한다', (
@@ -93,10 +80,10 @@ void main() {
       const MaterialApp(home: MenuRouletteScreen(menuList: [sampleHomeMenu])),
     );
 
-    await tester.tap(find.text('점심'));
-    await tester.tap(find.text('집밥'));
+    await tapWidget(tester, find.text('점심'));
+    await tapWidget(tester, find.text('집밥'));
     await tester.pump();
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     expect(find.text('버터 간장계란밥'), findsOneWidget);
     expect(find.text('조리 시간 10분'), findsOneWidget);
@@ -107,7 +94,9 @@ void main() {
     expect(find.text('진간장 1.5스푼'), findsOneWidget);
   });
 
-  testWidgets('3. AC-04/FR-07: 배달 사이드 선택/해제에 따라 예상 총액·최소 주문 충족·진행 바가 갱신된다', (
+  // 삭제 사유(3번): 배달 파트 가격·최소 주문 금액 기능 완전 제거에 따라
+  // 가격 계산 테스트를 사이드 선택/해제 및 가격 정보 미노출 검증으로 대체
+  testWidgets('3. FR-07: 배달 사이드 선택/해제 상태가 갱신되고 가격·최소 주문 정보는 노출되지 않는다', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -116,61 +105,26 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('저녁'));
-    await tester.tap(find.text('배달'));
+    await tapWidget(tester, find.text('저녁'));
+    await tapWidget(tester, find.text('배달'));
     await tester.pump();
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
-    expect(find.text('메인 11,000원'), findsOneWidget);
-    expect(find.text('최소 주문 15,000원'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('delivery-total-price'))).data,
-      '11,000원',
-    );
-    expect(find.text('최소 주문까지 4,000원 부족'), findsOneWidget);
-
-    var progressBar = tester.widget<LinearProgressIndicator>(
-      find.byKey(const Key('delivery-min-order-progress')),
-    );
-    expect(progressBar.value, closeTo(11000 / 15000, 0.001));
+    expect(find.text('메인만 먹기'), findsOneWidget);
+    expect(find.textContaining('원'), findsNothing);
+    expect(find.textContaining('최소 주문'), findsNothing);
+    expect(find.textContaining('예상 주문 금액'), findsNothing);
+    expect(find.byKey(const Key('cost-calculator-card')), findsNothing);
 
     await tapSideCard(tester, 1);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('delivery-total-price'))).data,
-      '13,000원',
-    );
-    expect(find.text('최소 주문까지 2,000원 부족'), findsOneWidget);
     expect(find.text('1개 선택됨'), findsOneWidget);
 
-    await tapSideCard(tester, 1);
     await tapSideCard(tester, 0);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('delivery-total-price'))).data,
-      '15,000원',
-    );
-    expect(find.text('최소 주문 금액 충족'), findsOneWidget);
-
-    progressBar = tester.widget<LinearProgressIndicator>(
-      find.byKey(const Key('delivery-min-order-progress')),
-    );
-    expect(progressBar.value, 1.0);
-
-    await tapSideCard(tester, 1);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('delivery-total-price'))).data,
-      '17,000원',
-    );
-    progressBar = tester.widget<LinearProgressIndicator>(
-      find.byKey(const Key('delivery-min-order-progress')),
-    );
-    expect(progressBar.value, 1.0);
+    expect(find.text('2개 선택됨'), findsOneWidget);
 
     await tapSideCard(tester, 0);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('delivery-total-price'))).data,
-      '13,000원',
-    );
-    expect(find.text('최소 주문까지 2,000원 부족'), findsOneWidget);
+    await tapSideCard(tester, 1);
+    expect(find.text('메인만 먹기'), findsOneWidget);
   });
 
   testWidgets('4. FR-08/AC-05: 다른 메뉴 재추천 및 처음으로 버튼 클릭 시 사이드 선택 상태가 초기화된다', (
@@ -182,66 +136,72 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('저녁'));
-    await tester.tap(find.text('배달'));
+    await tapWidget(tester, find.text('저녁'));
+    await tapWidget(tester, find.text('배달'));
     await tester.pump();
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     await tapSideCard(tester, 0);
-    expect(find.text('최소 주문 금액 충족'), findsOneWidget);
+    expect(find.text('1개 선택됨'), findsOneWidget);
 
     await tapWidget(tester, find.text('다른 메뉴'));
-    expect(
-      tester.widget<Text>(find.byKey(const Key('delivery-total-price'))).data,
-      '11,000원',
-    );
-    expect(find.text('탭해서 선택'), findsOneWidget);
+    expect(find.text('메인만 먹기'), findsOneWidget);
 
     await tapSideCard(tester, 0);
     await tapWidget(tester, find.text('처음으로'));
 
-    expect(find.text('1. 시간대를 선택하세요'), findsOneWidget);
+    expect(find.text('언제 먹을까요?'), findsOneWidget);
 
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
     expect(find.text('시간대와 식사 방식을 모두 선택해주세요!'), findsOneWidget);
   });
 
-  testWidgets('5. 경계 사례: 메인 가격이 최소 주문 금액 이상이면 사이드 0개 선택에서도 즉시 충족을 표시한다', (
+  // 삭제 사유(5번): 최소 주문 금액 기능 제거에 따라, 모든 사이드가 취향·알레르기 조건으로 제외될 때
+  // 메인 단독 구성을 안내하는 경계 사례 테스트로 대체
+  testWidgets('5. 경계 사례: 취향·알레르기 조건을 통과한 사이드가 없으면 메인 단독 구성을 안내한다', (
     tester,
   ) async {
-    const highMainPriceMenu = MenuData(
-      name: '프리미엄 족발 세트',
+    final storage = StorageService();
+    await storage.savePreferences(
+      const UserPreferences(dislikedIngredients: ['오이']),
+    );
+
+    const singleSideMenu = MenuData(
+      id: 'bossam_cucumber_side',
+      name: '1인 보쌈 정식',
       category: '배달',
       time: '저녁',
-      mainPrice: 18000,
-      minOrderPrice: 15000,
+      soloMealInfo: '1인 보쌈 정식 기준',
       infoTitle: '🔥 최고의 사이드 꿀조합',
-      infoContent: '추천 사이드 메뉴:\n• 막국수',
+      infoContent: '사이드',
       sideItems: [
-        DeliverySideItem(name: '막국수', description: '새콤달콤 막국수', price: 5000),
+        DeliverySideItem(
+          name: '오이 무침',
+          description: '아삭한 오이 무침',
+          ingredients: ['오이'],
+        ),
       ],
     );
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MenuRouletteScreen(menuList: [highMainPriceMenu]),
+      MaterialApp(
+        home: MenuRouletteScreen(
+          menuList: const [singleSideMenu],
+          storageService: storage,
+        ),
       ),
     );
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('저녁'));
-    await tester.tap(find.text('배달'));
-    await tester.pump();
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.byKey(const Key('time-card-dinner')));
+    await tapWidget(tester, find.byKey(const Key('category-card-delivery')));
+    await tapWidget(tester, find.byKey(const Key('recommend-submit-button')));
 
     expect(
-      tester.widget<Text>(find.byKey(const Key('delivery-total-price'))).data,
-      '18,000원',
+      find.text('현재 비선호·알레르기 조건을 통과한 추가 사이드가 없어 메인 메뉴 단독 구성을 추천해요.'),
+      findsOneWidget,
     );
-    expect(find.text('최소 주문 금액 충족'), findsOneWidget);
-    final progressBar = tester.widget<LinearProgressIndicator>(
-      find.byKey(const Key('delivery-min-order-progress')),
-    );
-    expect(progressBar.value, 1.0);
+    expect(find.text('메인만 먹기'), findsOneWidget);
   });
 
   testWidgets('6. 경계 사례: 배달 사이드 데이터가 비어 있으면 기본 텍스트 렌더링으로 안전하게 폴백한다', (
@@ -261,10 +221,10 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('점심'));
-    await tester.tap(find.text('배달'));
+    await tapWidget(tester, find.text('점심'));
+    await tapWidget(tester, find.text('배달'));
     await tester.pump();
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     expect(find.text('기본 배달 안내 텍스트입니다.'), findsOneWidget);
     expect(find.byKey(const Key('delivery-total-price')), findsNothing);
@@ -273,19 +233,25 @@ void main() {
   testWidgets('7. 기본 앱(MyApp) 저녁 배달 추천 스모크 테스트', (tester) async {
     await tester.pumpWidget(const MyApp());
 
-    await tester.tap(find.text('저녁'));
-    await tester.tap(find.text('배달'));
+    await tapWidget(tester, find.text('저녁'));
+    await tapWidget(tester, find.text('배달'));
     await tester.pump();
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
-    expect(find.text('오늘의 배달 추천'), findsOneWidget);
-    expect(find.text('최소 주문 15,000원'), findsOneWidget);
-    expect(find.byKey(const Key('delivery-total-price')), findsOneWidget);
-    expect(find.byKey(const Key('delivery-side-card-0')), findsOneWidget);
+    expect(find.text('오늘의 배달 한 끼 추천'), findsOneWidget);
+    expect(find.byKey(const Key('delivery-reason-card')), findsOneWidget);
     expect(
-      find.text('실제 주문 기능이 아닌 참고용 비용 계산입니다. 실제 매장별 가격과 최소 주문 금액은 다를 수 있습니다.'),
+      find.byKey(const Key('personalized-meal-plan-card')),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const Key('delivery-search-keywords-card')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('delivery-side-card-0')), findsOneWidget);
+    expect(find.byKey(const Key('cost-calculator-card')), findsNothing);
+    expect(find.textContaining('최소 주문'), findsNothing);
+    expect(find.textContaining('예상 주문 금액'), findsNothing);
   });
 
   testWidgets(
@@ -297,16 +263,10 @@ void main() {
         name: '매운 닭발',
         category: '배달',
         time: '저녁',
-        mainPrice: 14000,
-        minOrderPrice: 15000,
         infoTitle: '🔥 최고의 사이드 꿀조합',
         infoContent: '추천 사이드 메뉴:\n• 날치알 주먹밥',
         sideItems: [
-          DeliverySideItem(
-            name: '날치알 주먹밥',
-            description: '매운맛을 잡아주는 주먹밥',
-            price: 4000,
-          ),
+          DeliverySideItem(name: '날치알 주먹밥', description: '매운맛을 잡아주는 주먹밥'),
         ],
       );
 
@@ -318,10 +278,10 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('저녁'));
-      await tester.tap(find.text('배달'));
+      await tapWidget(tester, find.text('저녁'));
+      await tapWidget(tester, find.text('배달'));
       await tester.pump();
-      await tapWidget(tester, find.text('메뉴 추천받기'));
+      await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
       var previousName = tester
           .widget<Text>(find.byKey(const Key('recommended-menu-name')))
@@ -338,7 +298,7 @@ void main() {
             .widget<Text>(find.byKey(const Key('recommended-menu-name')))
             .data;
         expect(currentName, isNot(equals(previousName)));
-        expect(find.text('탭해서 선택'), findsOneWidget);
+        expect(find.text('메인만 먹기'), findsOneWidget);
         previousName = currentName;
       }
     },
@@ -369,10 +329,10 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('점심'));
-      await tester.tap(find.text('집밥'));
+      await tapWidget(tester, find.text('점심'));
+      await tapWidget(tester, find.text('집밥'));
       await tester.pump();
-      await tapWidget(tester, find.text('메뉴 추천받기'));
+      await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
       var previousName = tester
           .widget<Text>(find.byKey(const Key('recommended-menu-name')))
@@ -425,10 +385,10 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('점심'));
-    await tester.tap(find.text('집밥'));
+    await tapWidget(tester, find.text('점심'));
+    await tapWidget(tester, find.text('집밥'));
     await tester.pump();
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     var previousName = tester
         .widget<Text>(find.byKey(const Key('recommended-menu-name')))
@@ -450,10 +410,10 @@ void main() {
       const MaterialApp(home: MenuRouletteScreen(menuList: [sampleHomeMenu])),
     );
 
-    await tester.tap(find.text('저녁'));
-    await tester.tap(find.text('배달'));
+    await tapWidget(tester, find.text('저녁'));
+    await tapWidget(tester, find.text('배달'));
     await tester.pump();
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     expect(find.text('해당 조건에 일치하는 메뉴가 없어요!'), findsOneWidget);
   });
@@ -508,9 +468,15 @@ void main() {
     }
 
     for (final menu in menus.where((m) => m.category == '배달')) {
-      expect(menu.mainPrice, isNotNull);
-      expect(menu.minOrderPrice, isNotNull);
+      expect(menu.featureTags, isNotEmpty);
+      expect(menu.soloMealInfo, isNotNull);
+      expect(menu.mainDescription, isNotNull);
+      expect(menu.standaloneAdvice, isNotNull);
+      expect(menu.searchKeywords, isNotEmpty);
       expect(menu.sideItems.length, greaterThanOrEqualTo(3));
+      for (final side in menu.sideItems) {
+        expect(side.pairingReason, isNotNull);
+      }
     }
   });
 
@@ -529,7 +495,7 @@ void main() {
     for (final (timeLabel, categoryLabel, isHome) in combinations) {
       await tapWidget(tester, find.text(timeLabel));
       await tapWidget(tester, find.text(categoryLabel));
-      await tapWidget(tester, find.text('메뉴 추천받기'));
+      await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
       final firstName = tester
           .widget<Text>(find.byKey(const Key('recommended-menu-name')))
@@ -540,7 +506,11 @@ void main() {
         expect(find.text('준비할 재료'), findsOneWidget);
         expect(find.text('소스 및 양념'), findsOneWidget);
       } else {
-        expect(find.byKey(const Key('delivery-total-price')), findsOneWidget);
+        expect(find.byKey(const Key('delivery-reason-card')), findsOneWidget);
+        expect(
+          find.byKey(const Key('personalized-meal-plan-card')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('delivery-side-card-0')), findsOneWidget);
       }
 
@@ -552,7 +522,7 @@ void main() {
       expect(secondName, isNot(equals(firstName)));
 
       await tapWidget(tester, find.text('처음으로'));
-      expect(find.text('1. 시간대를 선택하세요'), findsOneWidget);
+      expect(find.text('언제 먹을까요?'), findsOneWidget);
     }
   });
 
@@ -655,8 +625,6 @@ void main() {
       name: '땅콩 마라탕',
       category: '배달',
       time: '저녁',
-      mainPrice: 12000,
-      minOrderPrice: 15000,
       allergyStatusMap: {'땅콩': AllergyIngredientStatus.confirmedIncluded},
       infoTitle: '🔥',
       infoContent: '땅콩 포함',
@@ -674,7 +642,7 @@ void main() {
 
     await tapWidget(tester, find.text('저녁'));
     await tapWidget(tester, find.text('배달'));
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     expect(find.text('해당 조건에 일치하는 메뉴가 없어요!'), findsOneWidget);
     expect(find.textContaining('알레르기 포함/미확인 제외: 1개 (완화 불가)'), findsOneWidget);
@@ -762,7 +730,7 @@ void main() {
 
     await tapWidget(tester, find.text('점심'));
     await tapWidget(tester, find.text('집밥'));
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     // [식사 기록] 클릭 후 '아니요' -> 저장되지 않음
     await tapWidget(tester, find.byKey(const Key('record-meal-button')));
@@ -901,92 +869,80 @@ void main() {
     await tester.pumpAndSettle();
     await tapWidget(tester, find.text('점심'));
     await tapWidget(tester, find.text('집밥'));
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     expect(find.text('버터 간장계란밥'), findsOneWidget);
   });
 
-  test('22. 최소 비용 사이드 조합 계산 & 동일 비용 시 최소 개수 우선: 11,500원/15,000원 예시에서 3,500원 1개(사이드 C)를 우선 추천한다', () {
+  // 삭제 사유(22번): 최소 비용·최소 주문 금액 기준 조합 계산 기능 완전 제거에 따라
+  // 가격과 무관하게 음식 궁합 우선순위 및 1인 식사량 기준 추천을 검증하는 테스트로 대체
+  test('22. 궁합 기반 한 끼 사이드 추천: 가격과 무관하게 comboPriority 순으로 최대 2개까지 추천한다', () {
     const comboService = DeliveryComboService();
     const menu = MenuData(
       name: '테스트 도시락',
       category: '배달',
       time: '점심',
-      mainPrice: 11500,
-      minOrderPrice: 15000,
+      soloMealInfo: '1인 도시락 기준',
       infoTitle: '🔥',
       infoContent: '사이드',
       sideItems: [
-        DeliverySideItem(name: '사이드 A', description: 'A', price: 2000),
-        DeliverySideItem(name: '사이드 B', description: 'B', price: 1500),
-        DeliverySideItem(name: '사이드 C', description: 'C', price: 3500),
+        DeliverySideItem(name: '사이드 A', description: 'A', comboPriority: 3),
+        DeliverySideItem(name: '사이드 B', description: 'B', comboPriority: 1),
+        DeliverySideItem(name: '사이드 C', description: 'C', comboPriority: 2),
       ],
     );
 
-    final result = comboService.calculateOptimalCombo(
+    final plan = comboService.buildPersonalizedMealPlan(
       menu: menu,
-      selectedIndices: {},
       preferences: const UserPreferences(),
     );
 
-    expect(result.isPossible, isTrue);
-    expect(result.alreadyMet, isFalse);
-    expect(result.addedCost, 3500);
-    expect(result.projectedTotal, 15000);
-    expect(result.recommendedIndices, [2]); // 사이드 A+B(2개) 대신 사이드 C(1개) 우선
+    expect(plan.recommendedSideIndices, [1, 2]);
   });
 
-  testWidgets('23. 추천 조합 적용 및 재계산: 추천 조합 적용하기 클릭 시 선택 반영, 수동 변경 시 재계산된다', (
+  // 삭제 사유(23번): 참고용 비용 계산 및 추천 조합 적용 버튼 제거에 따라
+  // 배달 추천 결과 화면에 가격·최소 주문 문구가 전혀 노출되지 않고,
+  // 기존 estimatedTotalPrice가 포함된 저장 기록도 호환 로드됨을 검증하는 테스트로 대체
+  testWidgets('23. 가격 정보 미노출 및 기존 저장 식사 기록(estimatedTotalPrice 포함) 호환성 검증', (
     tester,
   ) async {
-    const comboMenu = MenuData(
-      id: 'combo_test',
-      name: '직화 제육 도시락',
-      category: '배달',
-      time: '점심',
-      mainPrice: 11500,
-      minOrderPrice: 15000,
-      infoTitle: '🔥',
-      infoContent: '사이드',
-      sideItems: [
-        DeliverySideItem(name: '사이드 A', description: 'A', price: 2000),
-        DeliverySideItem(name: '사이드 B', description: 'B', price: 1500),
-        DeliverySideItem(name: '사이드 C', description: 'C', price: 3500),
-      ],
+    final storage = StorageService();
+    // 기존 버전에서 저장된 estimatedTotalPrice 포함 JSON 호환 확인
+    final legacyRecord = MealRecord.fromJson({
+      'id': 'legacy_1',
+      'menuId': 'delivery_lunch_tonkatsu',
+      'menuName': '수제 돈카츠 정식',
+      'groupId': 'grp_tonkatsu',
+      'eatenAt': '2026-12-13T12:00:00.000',
+      'time': '점심',
+      'category': '배달',
+      'selectedSides': ['미니 우동'],
+      'estimatedTotalPrice': 15000,
+    });
+    await storage.saveMealRecords([legacyRecord]);
+
+    final deliveryMenu = MenuRouletteScreen.defaultMenuList.firstWhere(
+      (m) => m.effectiveId == 'delivery_lunch_jeyuk_bento',
     );
 
     await tester.pumpWidget(
-      const MaterialApp(home: MenuRouletteScreen(menuList: [comboMenu])),
+      MaterialApp(
+        home: MenuRouletteScreen(
+          menuList: [deliveryMenu],
+          storageService: storage,
+          nowProvider: () => DateTime(2026, 12, 13, 12, 30),
+        ),
+      ),
     );
+    await tester.pumpAndSettle();
 
-    await tapWidget(tester, find.text('점심'));
-    await tapWidget(tester, find.text('배달'));
-    await tapWidget(tester, find.text('메뉴 추천받기'));
-
-    expect(find.text('최소 주문 금액 맞춤 조합'), findsOneWidget);
-    expect(find.text('사이드 C (+3,500원)'), findsOneWidget);
-    expect(find.text('추천 조합 적용하기'), findsOneWidget);
-
-    // 추천 조합 적용하기 클릭 -> 15,000원 충족 및 추가 추천 없음 안내
-    await tapWidget(
-      tester,
-      find.byKey(const Key('apply-recommended-combo-button')),
-    );
-    expect(
-      tester.widget<Text>(find.byKey(const Key('delivery-total-price'))).data,
-      '15,000원',
-    );
-    expect(find.text('최소 주문 금액 충족'), findsOneWidget);
-    expect(
-      find.text('이미 최소 주문 금액을 충족하여 추가 사이드 추천이 필요하지 않습니다.'),
-      findsOneWidget,
-    );
-
-    // 사이드 C 해제 후 사이드 A 수동 선택 -> 남은 부족액 1,500원에 맞춰 사이드 B로 실시간 재계산
-    await tapSideCard(tester, 2);
-    await tapSideCard(tester, 0);
-    expect(find.text('사이드 B (+1,500원)'), findsOneWidget);
-    expect(find.text('적용 시 예상 주문 금액: 15,000원'), findsOneWidget);
+    // 캘린더에서 기존 레거시 기록 조회 시 가격은 숨기고 선택한 사이드만 표시됨
+    await tapWidget(tester, find.byKey(const Key('appbar-calendar-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('수제 돈카츠 정식'), findsOneWidget);
+    expect(find.text('선택한 사이드: 미니 우동'), findsOneWidget);
+    expect(find.textContaining('예상 금액'), findsNothing);
+    expect(find.textContaining('15,000원'), findsNothing);
   });
 
   testWidgets('24. 추천 후보 부족 처리: 비선호 재료로 제외 시 사유를 안내하고 명시적 동의 시에만 1회 완화한다', (
@@ -1021,7 +977,7 @@ void main() {
 
     await tapWidget(tester, find.text('점심'));
     await tapWidget(tester, find.text('집밥'));
-    await tapWidget(tester, find.text('메뉴 추천받기'));
+    await tapWidget(tester, find.text('나만의 한 끼 추천받기'));
 
     expect(find.text('해당 조건에 일치하는 메뉴가 없어요!'), findsOneWidget);
     expect(find.textContaining('비선호 재료 포함 제외: 1개'), findsOneWidget);
@@ -1039,7 +995,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MyApp());
 
-    expect(find.text('오늘은 뭐 먹을까요?'), findsOneWidget);
+    expect(find.text('오늘, 어떤 한 끼를 먹을까요?'), findsOneWidget);
     expect(find.byKey(const Key('time-card-lunch')), findsOneWidget);
     expect(find.byKey(const Key('time-card-dinner')), findsOneWidget);
     expect(find.byKey(const Key('category-card-delivery')), findsOneWidget);
@@ -1156,13 +1112,29 @@ void main() {
         Size(1280, 800),
       ];
 
+      await StorageService().savePreferences(
+        const UserPreferences(
+          dislikedIngredients: ['오이', '당근', '양파', '가지'],
+          allergies: ['게'],
+        ),
+      );
+
       for (final size in viewports) {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
 
         await tester.pumpWidget(const MyApp());
         await tester.pumpAndSettle();
-        expect(find.text('오늘은 뭐 먹을까요?'), findsOneWidget);
+        expect(find.text('오늘, 어떤 한 끼를 먹을까요?'), findsOneWidget);
+        expect(find.text('비선호 4개 · 알레르기 1개'), findsOneWidget);
+
+        final homeCardSize = tester.getSize(
+          find.byKey(const Key('category-card-home')),
+        );
+        final deliveryCardSize = tester.getSize(
+          find.byKey(const Key('category-card-delivery')),
+        );
+        expect(homeCardSize.height, deliveryCardSize.height);
 
         // 배달 결과 화면 렌더링 검사
         await tapWidget(tester, find.byKey(const Key('time-card-dinner')));
@@ -1174,7 +1146,7 @@ void main() {
           tester,
           find.byKey(const Key('recommend-submit-button')),
         );
-        expect(find.text('오늘의 배달 추천'), findsOneWidget);
+        expect(find.text('오늘의 배달 한 끼 추천'), findsOneWidget);
 
         // 취향 설정 화면 검사
         await tapWidget(tester, find.text('처음으로'));
@@ -1202,4 +1174,486 @@ void main() {
       });
     },
   );
+
+  // ===========================================================================
+  // 최종 배달 핵심 가치 전환 신규 테스트 (30~34)
+  // ===========================================================================
+
+  testWidgets('30. 추가 필수 선택 없이 추천 가능 & 홈 배달 카드 문구 변경 확인', (tester) async {
+    await tester.pumpWidget(const MyApp());
+
+    expect(find.text('나에게 맞는 한 끼 조합'), findsOneWidget);
+    expect(find.text('최소 비용 사이드 조합 추천'), findsNothing);
+
+    await tapWidget(tester, find.byKey(const Key('time-card-lunch')));
+    await tapWidget(tester, find.byKey(const Key('category-card-delivery')));
+    await tapWidget(tester, find.byKey(const Key('recommend-submit-button')));
+
+    expect(find.text('오늘의 배달 한 끼 추천'), findsOneWidget);
+  });
+
+  test('31. 배달 음식 조합 자동 추천: 가격과 무관하게 궁합·우선순위와 취향·알레르기 조건으로 사이드를 추천한다', () {
+    const comboService = DeliveryComboService();
+    final testMenu = MenuData(
+      id: 'combo_pref_test',
+      name: '테스트 세트',
+      category: '배달',
+      time: '저녁',
+      soloMealInfo: '1인 세트 기준',
+      infoTitle: '🔥',
+      infoContent: '사이드',
+      sideItems: [
+        DeliverySideItem(
+          name: '고소한 계란찜',
+          description: '계란찜',
+          ingredients: const ['달걀'],
+          allergyStatusMap: buildAllergyMap(included: {'달걀'}),
+          pairingReason: '부드러운 식감',
+          comboPriority: 1,
+        ),
+        DeliverySideItem(
+          name: '양파 샐러드',
+          description: '양파',
+          ingredients: const ['양파'],
+          allergyStatusMap: buildAllergyMap(),
+          pairingReason: '상큼함',
+          comboPriority: 2,
+        ),
+        DeliverySideItem(
+          name: '담백한 두부국',
+          description: '두부국',
+          ingredients: const ['두부'],
+          allergyStatusMap: buildAllergyMap(included: {'대두'}),
+          pairingReason: '따뜻한 국물',
+          comboPriority: 3,
+        ),
+      ],
+    );
+
+    // 달걀 알레르기 + 양파 비선호 등록 시 1·2순위 사이드 제외, 3순위 '담백한 두부국'만 자동 추천
+    final plan = comboService.buildPersonalizedMealPlan(
+      menu: testMenu,
+      preferences: const UserPreferences(
+        dislikedIngredients: ['양파'],
+        allergies: ['달걀'],
+      ),
+    );
+
+    expect(plan.recommendedSideIndices, [2]);
+    expect(plan.blockedSideIndices, containsAll([0, 1]));
+  });
+
+  testWidgets('32. 실제 조건에 근거한 추천 이유 표시: 비선호·식사 기록이 실제 반영 여부대로 표시된다', (
+    tester,
+  ) async {
+    final storage = StorageService();
+    await storage.savePreferences(
+      const UserPreferences(dislikedIngredients: ['고수']),
+    );
+
+    final deliveryMenu = MenuRouletteScreen.defaultMenuList.firstWhere(
+      (m) => m.effectiveId == 'delivery_lunch_tonkatsu',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MenuRouletteScreen(
+          menuList: [deliveryMenu],
+          storageService: storage,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tapWidget(tester, find.byKey(const Key('time-card-lunch')));
+    await tapWidget(tester, find.byKey(const Key('category-card-delivery')));
+    await tapWidget(tester, find.byKey(const Key('recommend-submit-button')));
+
+    expect(find.byKey(const Key('delivery-reason-card')), findsOneWidget);
+    expect(find.text('선택 조건: 점심 · 배달 추천'), findsOneWidget);
+    expect(find.text('비선호 재료 1개 제외 조건을 반영했어요.'), findsOneWidget);
+    expect(find.text('최근 7일 내 식사 기록이 없어 이력 제한 없이 추천했어요.'), findsOneWidget);
+  });
+
+  testWidgets('33. 사이드 변경 및 해제 & 배달 검색 키워드 복사 버튼 동작 확인', (tester) async {
+    final deliveryMenu = MenuRouletteScreen.defaultMenuList.firstWhere(
+      (m) => m.effectiveId == 'delivery_lunch_tonkatsu',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MenuRouletteScreen(menuList: [deliveryMenu])),
+    );
+
+    await tapWidget(tester, find.byKey(const Key('time-card-lunch')));
+    await tapWidget(tester, find.byKey(const Key('category-card-delivery')));
+    await tapWidget(tester, find.byKey(const Key('recommend-submit-button')));
+
+    // 초기 자동 추천 사이드(미니 우동 + 양배추 샐러드 = 2개) 선택됨
+    expect(find.text('2개 선택됨'), findsOneWidget);
+
+    // 1개 해제 -> 1개 선택됨
+    await tapSideCard(tester, 0);
+    expect(find.text('1개 선택됨'), findsOneWidget);
+
+    // 나머지 1개도 해제 -> '메인만 먹기'
+    await tapSideCard(tester, 1);
+    expect(find.text('메인만 먹기'), findsOneWidget);
+
+    // 배달 검색 키워드 복사 버튼 클릭 (플랫폼 클립보드 모킹으로 실제 복사 문자열까지 검증)
+    String? copiedClipboardText;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (methodCall) async {
+        if (methodCall.method == 'Clipboard.setData') {
+          copiedClipboardText =
+              (methodCall.arguments as Map<dynamic, dynamic>)['text']
+                  as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+
+    final copyFinder = find.byKey(const Key('copy-search-keywords-button'));
+    await tester.ensureVisible(copyFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(copyFinder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(copiedClipboardText, contains('수제 돈카츠 정식'));
+    expect(find.textContaining('검색어를 복사했어요:'), findsOneWidget);
+  });
+
+  // 삭제 사유(34번): 참고용 비용 계산 영역 완전 삭제에 따라
+  // 배달 추천 화면과 식사 기록 저장 시 가격 관련 문구·금액이 전혀 노출되지 않음을 검증하는 테스트로 대체
+  testWidgets('34. 배달 추천 및 식사 기록 저장 후에도 가격 관련 문구와 금액이 노출되지 않는다', (
+    tester,
+  ) async {
+    final storage = StorageService();
+    final fixedNow = DateTime(2026, 12, 13, 18, 30);
+    final deliveryMenu = MenuRouletteScreen.defaultMenuList.firstWhere(
+      (m) => m.effectiveId == 'delivery_lunch_tonkatsu',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MenuRouletteScreen(
+          menuList: [deliveryMenu],
+          storageService: storage,
+          nowProvider: () => fixedNow,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tapWidget(tester, find.byKey(const Key('time-card-lunch')));
+    await tapWidget(tester, find.byKey(const Key('category-card-delivery')));
+    await tapWidget(tester, find.byKey(const Key('recommend-submit-button')));
+
+    expect(find.byKey(const Key('cost-calculator-card')), findsNothing);
+    expect(find.byKey(const Key('delivery-total-price')), findsNothing);
+    expect(find.textContaining('원'), findsNothing);
+    expect(find.textContaining('최소 주문'), findsNothing);
+
+    // 식사 기록 저장 -> 캘린더에서 사이드는 표시되고 가격은 미노출됨
+    await tapWidget(tester, find.byKey(const Key('record-meal-button')));
+    await tester.tap(find.text('네, 먹었어요'));
+    await tester.pumpAndSettle();
+
+    await tapWidget(tester, find.byKey(const Key('appbar-calendar-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('수제 돈카츠 정식'), findsOneWidget);
+    expect(find.textContaining('선택한 사이드:'), findsOneWidget);
+    expect(find.textContaining('예상 금액'), findsNothing);
+  });
+
+  testWidgets('35. 올리브 그린 디자인 시스템, 홈 음식 이미지 및 선택 카드 상태가 정상 표시된다', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    // 올리브 그린 & 웜 베이지 테마 확인
+    final theme = Theme.of(tester.element(find.byType(Scaffold).first));
+    expect(theme.scaffoldBackgroundColor, AppTheme.background);
+    expect(AppTheme.primaryOlive, const Color(0xFF627A4D));
+
+    // 홈 배너 및 일러스트 기반 집밥/배달 선택 카드 확인
+    expect(find.byKey(const Key('home-hero-banner')), findsOneWidget);
+    expect(find.byKey(const Key('home-banner-illustration')), findsOneWidget);
+    expect(
+      find.byKey(const Key('category-card-home-illustration')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('category-card-delivery-illustration')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('home-banner-food-image')), findsNothing);
+    expect(find.byKey(const Key('category-card-home-image')), findsNothing);
+    expect(find.byKey(const Key('category-card-delivery-image')), findsNothing);
+
+    // 선택 전 체크 아이콘 없음 -> 점심/집밥 선택 시 체크 아이콘 표시
+    expect(find.byIcon(Icons.check_circle), findsNothing);
+    await tapWidget(tester, find.byKey(const Key('time-card-lunch')));
+    await tapWidget(tester, find.byKey(const Key('category-card-home')));
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+  });
+
+  testWidgets('36. 나의 음식 취향 카드에 실제 선택한 비선호·알레르기 재료가 표시되고 수정 및 재실행 후에도 유지된다', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home-preferences-empty')), findsOneWidget);
+    expect(find.text('설정된 재료가 없어요'), findsOneWidget);
+
+    // 설정 화면에서 비선호 4개(오이, 당근, 양파, 버섯) + 알레르기 1개(돼지고기) 선택
+    await tapWidget(tester, find.byKey(const Key('home-preferences-card')));
+    await tester.pumpAndSettle();
+
+    await tapWidget(tester, find.text('오이'));
+    await tapWidget(tester, find.text('당근'));
+    await tapWidget(tester, find.text('양파'));
+    await tapWidget(tester, find.text('버섯'));
+    await tapWidget(tester, find.text('돼지고기'));
+    await tapWidget(tester, find.byKey(const Key('save-preferences-button')));
+    await tester.pumpAndSettle();
+
+    // 홈 카드 즉시 반영 + 개수 + 최대 3개 및 +1 축약 + 알레르기 표시 확인
+    expect(find.text('비선호 4개 · 알레르기 1개'), findsOneWidget);
+    expect(find.text('비선호: 오이'), findsOneWidget);
+    expect(find.text('당근'), findsOneWidget);
+    expect(find.text('양파'), findsOneWidget);
+    expect(find.text('+1'), findsOneWidget);
+    expect(find.text('버섯'), findsNothing);
+    expect(find.text('알레르기: 돼지고기'), findsOneWidget);
+
+    // 앱 재실행 시에도 동일하게 복원 표시되는지 확인
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    expect(find.text('비선호 4개 · 알레르기 1개'), findsOneWidget);
+    expect(find.text('비선호: 오이'), findsOneWidget);
+    expect(find.text('알레르기: 돼지고기'), findsOneWidget);
+  });
+
+  testWidgets('36. 나의 음식 취향 카드에 실제 선택한 비선호·알레르기 재료가 표시되고 수정 및 재실행 후에도 유지된다', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home-preferences-empty')), findsOneWidget);
+    expect(find.text('설정된 재료가 없어요'), findsOneWidget);
+
+    // 설정 화면에서 비선호 4개(오이, 당근, 양파, 버섯) + 알레르기 1개(돼지고기) 선택
+    await tapWidget(tester, find.byKey(const Key('home-preferences-card')));
+    await tester.pumpAndSettle();
+
+    await tapWidget(tester, find.text('오이'));
+    await tapWidget(tester, find.text('당근'));
+    await tapWidget(tester, find.text('양파'));
+    await tapWidget(tester, find.text('버섯'));
+    await tapWidget(tester, find.text('돼지고기'));
+    await tapWidget(tester, find.byKey(const Key('save-preferences-button')));
+    await tester.pumpAndSettle();
+
+    // 홈 카드 즉시 반영 + 개수 + 최대 3개 및 +1 축약 + 알레르기 표시 확인
+    expect(find.text('비선호 4개 · 알레르기 1개'), findsOneWidget);
+    expect(find.text('비선호: 오이'), findsOneWidget);
+    expect(find.text('당근'), findsOneWidget);
+    expect(find.text('양파'), findsOneWidget);
+    expect(find.text('+1'), findsOneWidget);
+    expect(find.text('버섯'), findsNothing);
+    expect(find.text('알레르기: 돼지고기'), findsOneWidget);
+
+    // 앱 재실행 시에도 동일하게 복원 표시되는지 확인
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    expect(find.text('비선호 4개 · 알레르기 1개'), findsOneWidget);
+    expect(find.text('비선호: 오이'), findsOneWidget);
+    expect(find.text('알레르기: 돼지고기'), findsOneWidget);
+  });
+
+  testWidgets('37. 계란 알레르기 등록 시 계란볶음밥(소) 사이드가 붉은색 경고·금지 아이콘과 함께 선택 차단된다', (
+    tester,
+  ) async {
+    final storage = StorageService();
+    await storage.savePreferences(const UserPreferences(allergies: ['계란']));
+
+    final malatang = MenuRouletteScreen.defaultMenuList.firstWhere(
+      (m) => m.effectiveId == 'delivery_dinner_malatang',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MenuRouletteScreen(menuList: [malatang], storageService: storage),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tapWidget(tester, find.byKey(const Key('time-card-dinner')));
+    await tapWidget(tester, find.byKey(const Key('category-card-delivery')));
+    await tapWidget(tester, find.byKey(const Key('recommend-submit-button')));
+
+    expect(
+      tester.widget<Text>(find.byKey(const Key('recommended-menu-name'))).data,
+      '1인 마라탕',
+    );
+    expect(find.text('계란볶음밥 (소)'), findsOneWidget);
+
+    // 알레르기 포함 확인 문구, 등록 알레르기 재료명, 매장 확인 안내 유지
+    expect(find.text('알레르기 재료 포함 · 선택 불가'), findsOneWidget);
+    expect(find.text('등록한 알레르기 재료: 계란'), findsOneWidget);
+    expect(find.textContaining('실제 매장별 사용 재료 및 교차접촉'), findsOneWidget);
+
+    // 계란볶음밥(소) 카드(index 2)의 배경색(#FFF0EF), 붉은색 제목, 붉은색 Icons.block 확인
+    final eggRiceCardFinder = find.byKey(const Key('delivery-side-card-2'));
+    final material = tester.widget<Material>(
+      find
+          .ancestor(of: eggRiceCardFinder, matching: find.byType(Material))
+          .first,
+    );
+    expect(material.color, const Color(0xFFFFF0EF));
+
+    final titleText = tester.widget<Text>(find.text('계란볶음밥 (소)'));
+    expect(titleText.style?.color, const Color(0xFFC62828));
+
+    final blockIcon = tester.widget<Icon>(
+      find.descendant(
+        of: eggRiceCardFinder,
+        matching: find.byIcon(Icons.block),
+      ),
+    );
+    expect(blockIcon.color, const Color(0xFFC62828));
+
+    // 자동 추천에서 계란볶음밥(소) 제외 확인 & 탭해도 선택되지 않음 ('메인만 먹기' 유지)
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('recommended-pairing-summary')))
+          .data,
+      '자동 추천 곁들임: 미니 꿔바로우, 분모자·중국당면 추가',
+    );
+    expect(find.text('2개 선택됨'), findsOneWidget);
+    await tester.ensureVisible(eggRiceCardFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(eggRiceCardFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('2개 선택됨'), findsOneWidget);
+  });
+
+  testWidgets('38. 배달 사이드의 성분 미확인 알레르기·비선호 제외 구분 및 중복 시 알레르기 우선 표시를 검증한다', (
+    tester,
+  ) async {
+    final storage = StorageService();
+    await storage.savePreferences(
+      const UserPreferences(
+        dislikedIngredients: ['대파', '달걀'],
+        allergies: ['메밀'],
+      ),
+    );
+
+    final customMenu = MenuData(
+      id: 'custom_side_eval_menu',
+      groupId: 'grp_custom',
+      name: '테스트 세트 메뉴',
+      category: '배달',
+      time: '저녁',
+      mainIngredients: const ['닭고기'],
+      seasonings: const ['간장'],
+      allergyStatusMap: {
+        ...buildAllergyMap(),
+        '메밀': AllergyIngredientStatus.notInRecipe,
+      },
+      infoTitle: '구성',
+      infoContent: '설명',
+      sideItems: [
+        DeliverySideItem(
+          name: '파채 샐러드',
+          description: '상큼한 대파 무침',
+          ingredients: const ['대파'],
+          allergyStatusMap: {
+            ...buildAllergyMap(),
+            '메밀': AllergyIngredientStatus.notInRecipe,
+          },
+          comboPriority: 1,
+        ),
+        DeliverySideItem(
+          name: '계란찜',
+          description: '부드러운 달걀찜',
+          ingredients: const ['달걀'],
+          // 메밀 성분 정보 미등록 -> unconfirmed
+          allergyStatusMap: buildAllergyMap(included: const {'달걀'}),
+          comboPriority: 2,
+        ),
+        DeliverySideItem(
+          name: '치킨무',
+          description: '아삭한 무',
+          ingredients: const ['무'],
+          allergyStatusMap: {
+            ...buildAllergyMap(),
+            '메밀': AllergyIngredientStatus.notInRecipe,
+          },
+          comboPriority: 3,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MenuRouletteScreen(
+          menuList: [customMenu],
+          storageService: storage,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tapWidget(tester, find.byKey(const Key('time-card-dinner')));
+    await tapWidget(tester, find.byKey(const Key('category-card-delivery')));
+    await tapWidget(tester, find.byKey(const Key('recommend-submit-button')));
+
+    // 1) 비선호만 해당(파채 샐러드): 회색 금지 아이콘 및 회색 배경 + 비선호 재료 표시
+    final dislikedCard = find.byKey(const Key('delivery-side-card-0'));
+    final dislikedMaterial = tester.widget<Material>(
+      find.ancestor(of: dislikedCard, matching: find.byType(Material)).first,
+    );
+    expect(dislikedMaterial.color, const Color(0xFFEDEDEA));
+    expect(find.text('비선호 재료 포함 · 선택 불가'), findsOneWidget);
+    expect(find.text('등록한 비선호 재료: 대파'), findsOneWidget);
+
+    // 2) 비선호(달걀)와 알레르기 미확인(메밀) 동시 해당(계란찜): 알레르기 경고 우선 표시
+    final unconfirmedCard = find.byKey(const Key('delivery-side-card-1'));
+    final unconfirmedMaterial = tester.widget<Material>(
+      find.ancestor(of: unconfirmedCard, matching: find.byType(Material)).first,
+    );
+    expect(unconfirmedMaterial.color, const Color(0xFFFFF0EF));
+    expect(find.text('알레르기 성분 미확인 · 선택 불가'), findsOneWidget);
+    expect(find.text('등록한 알레르기 재료: 메밀'), findsOneWidget);
+
+    // 3) 통과한 치킨무(index 2)만 자동 추천되고, 비선호·알레르기 카드는 탭해도 선택되지 않음
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('recommended-pairing-summary')))
+          .data,
+      '자동 추천 곁들임: 치킨무',
+    );
+    expect(find.text('메인만 먹기'), findsOneWidget);
+    await tester.ensureVisible(dislikedCard);
+    await tester.pumpAndSettle();
+    await tester.tap(dislikedCard);
+    await tester.tap(unconfirmedCard);
+    await tester.pumpAndSettle();
+    expect(find.text('메인만 먹기'), findsOneWidget);
+
+    // 통과한 치킨무는 정상 선택 가능
+    await tapWidget(tester, find.byKey(const Key('delivery-side-card-2')));
+    expect(find.text('1개 선택됨'), findsOneWidget);
+  });
 }

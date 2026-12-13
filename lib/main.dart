@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'screens/menu_roulette_screen.dart';
 import 'theme/app_theme.dart';
 
+export 'data/menu_data.dart';
 export 'models/meal_record.dart';
 export 'models/menu_models.dart';
 export 'models/user_preferences.dart';

@@ -9,32 +9,21 @@ enum AllergyIngredientStatus {
   unconfirmed,
 }
 
-String formatWon(int amount) {
-  final isNegative = amount < 0;
-  final digits = amount.abs().toString();
-  final buffer = StringBuffer();
-  for (int i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-    buffer.write(digits[i]);
-  }
-  return '${isNegative ? '-' : ''}${buffer.toString()}원';
-}
-
 class DeliverySideItem {
   final String name;
   final String description;
-  final int price;
   final List<String> ingredients;
   final Map<String, AllergyIngredientStatus> allergyStatusMap;
+  final String? pairingReason;
+  final int comboPriority;
 
   const DeliverySideItem({
     required this.name,
     required this.description,
-    required this.price,
     this.ingredients = const [],
     this.allergyStatusMap = const {},
+    this.pairingReason,
+    this.comboPriority = 99,
   });
 }
 
@@ -52,9 +41,12 @@ class MenuData {
   final String? imagePath;
   final String? cookingTime;
   final String? difficulty;
-  final int? mainPrice;
-  final int? minOrderPrice;
   final List<DeliverySideItem> sideItems;
+  final List<String> featureTags;
+  final String? soloMealInfo;
+  final String? mainDescription;
+  final String? standaloneAdvice;
+  final List<String> searchKeywords;
 
   const MenuData({
     this.id,
@@ -70,9 +62,12 @@ class MenuData {
     this.imagePath,
     this.cookingTime,
     this.difficulty,
-    this.mainPrice,
-    this.minOrderPrice,
     this.sideItems = const [],
+    this.featureTags = const [],
+    this.soloMealInfo,
+    this.mainDescription,
+    this.standaloneAdvice,
+    this.searchKeywords = const [],
   });
 
   String get effectiveId => id ?? name;

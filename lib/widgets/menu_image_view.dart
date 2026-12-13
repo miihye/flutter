@@ -16,7 +16,7 @@ class MenuImageView extends StatelessWidget {
     required this.category,
     this.width,
     this.height,
-    this.borderRadius = 14,
+    this.borderRadius = 16,
     this.imageKey,
   });
 
@@ -24,10 +24,10 @@ class MenuImageView extends StatelessWidget {
   Widget build(BuildContext context) {
     final isHome = category == '집밥';
     final fallbackBg = isHome
-        ? AppTheme.primaryOrange.withValues(alpha: 0.10)
+        ? AppTheme.selectedSurface
         : AppTheme.deliveryBlue.withValues(alpha: 0.10);
     final fallbackColor = isHome
-        ? AppTheme.primaryOrange
+        ? AppTheme.primaryOlive
         : AppTheme.deliveryBlue;
     final fallbackIcon = isHome
         ? Icons.soup_kitchen_rounded
@@ -44,7 +44,7 @@ class MenuImageView extends StatelessWidget {
         child: Center(
           child: Icon(
             fallbackIcon,
-            size: (height != null && height! < 70) ? 26 : 44,
+            size: (height != null && height! < 70) ? 24 : 44,
             color: fallbackColor,
           ),
         ),
@@ -63,6 +63,7 @@ class MenuImageView extends StatelessWidget {
         width: width,
         height: height,
         fit: BoxFit.cover,
+        alignment: Alignment.center,
         errorBuilder: (context, error, stackTrace) {
           return buildFallback();
         },

@@ -11,6 +11,7 @@ import '../services/recommendation_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/delivery_recommendation_section.dart';
+import '../widgets/home_illustrations.dart';
 import '../widgets/home_summary_cards.dart';
 import '../widgets/menu_image_view.dart';
 import 'meal_calendar_screen.dart';
@@ -98,10 +99,10 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
             '시간대와 식사 방식을 모두 선택해주세요!',
             style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
           ),
-          backgroundColor: Colors.blueGrey.shade700,
+          backgroundColor: AppTheme.primaryOliveDark,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -140,6 +141,17 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
       _selectedSideIndices.clear();
       _lastOutcome = outcome;
       _recommendedMenu = outcome.menu;
+      if (outcome.menu != null &&
+          outcome.menu!.category == '배달' &&
+          outcome.menu!.soloMealInfo != null &&
+          outcome.menu!.sideItems.isNotEmpty) {
+        final mealPlan = _deliveryComboService.buildPersonalizedMealPlan(
+          menu: outcome.menu!,
+          preferences: _preferences,
+          recommendationService: _recommendationService,
+        );
+        _selectedSideIndices.addAll(mealPlan.recommendedSideIndices);
+      }
     });
   }
 
@@ -158,19 +170,22 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
   }
 
   void _toggleSideItem(int index) {
+    final menu = _recommendedMenu;
+    if (menu != null) {
+      final plan = _deliveryComboService.buildPersonalizedMealPlan(
+        menu: menu,
+        preferences: _preferences,
+      );
+      if (plan.blockedSideIndices.contains(index)) {
+        return;
+      }
+    }
     setState(() {
       if (_selectedSideIndices.contains(index)) {
         _selectedSideIndices.remove(index);
       } else {
         _selectedSideIndices.add(index);
       }
-    });
-  }
-
-  void _applyRecommendedCombo(List<int> recommendedIndices) {
-    if (recommendedIndices.isEmpty) return;
-    setState(() {
-      _selectedSideIndices.addAll(recommendedIndices);
     });
   }
 
@@ -220,9 +235,13 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: AppTheme.cardBackground,
           title: const Text(
             '식사 기록 확인',
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary,
+            ),
           ),
           content: Text('오늘 이 메뉴를 드셨나요?\n(${menu.name})'),
           actions: [
@@ -233,7 +252,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
             ElevatedButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryOrange,
+                backgroundColor: AppTheme.primaryOliveDark,
                 foregroundColor: Colors.white,
                 elevation: 0,
               ),
@@ -248,16 +267,12 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
 
     final now = _now;
     final selectedSides = <String>[];
-    int? estimatedTotal;
-    if (menu.category == '배달' && menu.mainPrice != null) {
-      int sideSum = 0;
+    if (menu.category == '배달') {
       for (final idx in _selectedSideIndices) {
         if (idx >= 0 && idx < menu.sideItems.length) {
           selectedSides.add(menu.sideItems[idx].name);
-          sideSum += menu.sideItems[idx].price;
         }
       }
-      estimatedTotal = menu.mainPrice! + sideSum;
     }
 
     final record = MealRecord(
@@ -269,7 +284,6 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
       time: menu.time,
       category: menu.category,
       selectedSides: selectedSides,
-      estimatedTotalPrice: estimatedTotal,
     );
 
     final updated = [record, ..._mealRecords];
@@ -288,25 +302,75 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
           message,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: AppTheme.successGreen,
+        backgroundColor: AppTheme.primaryOliveDark,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
     );
   }
 
-  Widget _buildChoiceCard({
+  Widget _buildHeroBanner() {
+    return Container(
+      key: const Key('home-hero-banner'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppTheme.selectedSurface, Color(0xFFECE9DC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '오늘, 어떤 한 끼를 먹을까요?',
+                  style: TextStyle(
+                    fontSize: 20,
+                    height: 1.25,
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  '고민은 줄이고, 맛있는 일상을 채워요.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: AppTheme.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const WarmMealIllustration(
+            key: Key('home-banner-illustration'),
+            size: 84,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimeChoiceCard({
     required Key cardKey,
     required IconData icon,
+    required Color iconColor,
     required String title,
     required String subtitle,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
     return Material(
-      color: isSelected
-          ? AppTheme.primaryOrange.withValues(alpha: 0.10)
-          : AppTheme.cardBackground,
+      color: isSelected ? AppTheme.selectedSurface : AppTheme.cardBackground,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         key: cardKey,
@@ -317,16 +381,10 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: isSelected ? AppTheme.primaryOrange : Colors.black12,
+              color: isSelected ? AppTheme.primaryOlive : AppTheme.border,
               width: isSelected ? 1.8 : 1.0,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            boxShadow: AppTheme.softCardShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,15 +396,11 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppTheme.primaryOrange
-                          : AppTheme.background,
-                      borderRadius: BorderRadius.circular(10),
+                          ? Colors.white
+                          : iconColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
-                      icon,
-                      size: 20,
-                      color: isSelected ? Colors.white : AppTheme.textSecondary,
-                    ),
+                    child: Icon(icon, size: 20, color: iconColor),
                   ),
                   Icon(
                     isSelected
@@ -354,8 +408,8 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                         : Icons.radio_button_unchecked,
                     size: 20,
                     color: isSelected
-                        ? AppTheme.primaryOrange
-                        : Colors.grey.shade400,
+                        ? AppTheme.primaryOlive
+                        : AppTheme.textMuted,
                   ),
                 ],
               ),
@@ -366,7 +420,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: isSelected
-                      ? AppTheme.primaryOrange
+                      ? AppTheme.primaryOliveDark
                       : AppTheme.textPrimary,
                 ),
               ),
@@ -377,6 +431,105 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                   fontSize: 12,
                   height: 1.35,
                   color: AppTheme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryIllustrationCard({
+    required Key cardKey,
+    required Widget illustration,
+    required String title,
+    required String subtitle,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: isSelected ? AppTheme.selectedSurface : AppTheme.cardBackground,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        key: cardKey,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 180),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isSelected ? AppTheme.primaryOlive : AppTheme.border,
+              width: 2.0,
+            ),
+            boxShadow: AppTheme.softCardShadow,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  Container(
+                    height: 88,
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Colors.white.withValues(alpha: 0.55)
+                          : AppTheme.background.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(child: illustration),
+                  ),
+                  Positioned(
+                    top: 14,
+                    right: 14,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        shape: BoxShape.circle,
+                      ),
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        isSelected
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        size: 20,
+                        color: isSelected
+                            ? AppTheme.primaryOlive
+                            : AppTheme.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: isSelected
+                            ? AppTheme.primaryOliveDark
+                            : AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -405,12 +558,15 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
         children: [
           Icon(icon, size: 15, color: foregroundColor),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: foregroundColor,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: foregroundColor,
+              ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -425,45 +581,45 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
       if (menu.cookingTime != null && menu.cookingTime!.isNotEmpty) {
         badges.add(
           _buildMetaBadge(
-            icon: Icons.schedule,
+            icon: Icons.schedule_rounded,
             label: '조리 시간 ${menu.cookingTime}',
-            backgroundColor: AppTheme.primaryOrange.withValues(alpha: 0.10),
-            borderColor: AppTheme.primaryOrange.withValues(alpha: 0.30),
-            foregroundColor: AppTheme.primaryOrange,
+            backgroundColor: AppTheme.selectedSurface,
+            borderColor: AppTheme.primaryOlive.withValues(alpha: 0.30),
+            foregroundColor: AppTheme.primaryOliveDark,
           ),
         );
       }
       if (menu.difficulty != null && menu.difficulty!.isNotEmpty) {
         badges.add(
           _buildMetaBadge(
-            icon: Icons.signal_cellular_alt,
+            icon: Icons.signal_cellular_alt_rounded,
             label: '난이도 ${menu.difficulty}',
-            backgroundColor: AppTheme.successGreen.withValues(alpha: 0.10),
-            borderColor: AppTheme.successGreen.withValues(alpha: 0.30),
-            foregroundColor: AppTheme.successGreen,
+            backgroundColor: AppTheme.accentGold.withValues(alpha: 0.18),
+            borderColor: AppTheme.accentGold.withValues(alpha: 0.45),
+            foregroundColor: AppTheme.textPrimary,
           ),
         );
       }
     } else if (menu.category == '배달') {
-      if (menu.mainPrice != null) {
+      for (final tag in menu.featureTags) {
         badges.add(
           _buildMetaBadge(
-            icon: Icons.payments_outlined,
-            label: '메인 ${formatWon(menu.mainPrice!)}',
-            backgroundColor: Colors.blueGrey.shade50,
-            borderColor: Colors.blueGrey.shade200,
-            foregroundColor: Colors.blueGrey.shade800,
+            icon: Icons.label_outline_rounded,
+            label: tag,
+            backgroundColor: AppTheme.deliveryBlue.withValues(alpha: 0.08),
+            borderColor: AppTheme.deliveryBlue.withValues(alpha: 0.25),
+            foregroundColor: AppTheme.deliveryBlue,
           ),
         );
       }
-      if (menu.minOrderPrice != null) {
+      if (menu.soloMealInfo != null && menu.soloMealInfo!.isNotEmpty) {
         badges.add(
           _buildMetaBadge(
-            icon: Icons.delivery_dining,
-            label: '최소 주문 ${formatWon(menu.minOrderPrice!)}',
-            backgroundColor: AppTheme.deliveryBlue.withValues(alpha: 0.10),
-            borderColor: AppTheme.deliveryBlue.withValues(alpha: 0.30),
-            foregroundColor: AppTheme.deliveryBlue,
+            icon: Icons.person_outline_rounded,
+            label: menu.soloMealInfo!,
+            backgroundColor: AppTheme.selectedSurface,
+            borderColor: AppTheme.primaryOlive.withValues(alpha: 0.28),
+            foregroundColor: AppTheme.primaryOliveDark,
           ),
         );
       }
@@ -485,12 +641,11 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
   }
 
   List<String> _parseRecipeSteps(String recipePart) {
-    final lines = recipePart
+    return recipePart
         .split('\n')
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)
         .toList();
-    return lines;
   }
 
   String _stripStepNumberPrefix(String stepText) {
@@ -526,98 +681,123 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.shopping_basket_outlined,
-                size: 18,
-                color: AppTheme.primaryOrange,
-              ),
-              SizedBox(width: 6),
-              Text(
-                '준비할 재료',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: AppTheme.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: ingredients
-                .map(
-                  (e) => Chip(
-                    label: Text(
-                      e,
-                      style: const TextStyle(
-                        fontSize: 13,
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.cardBackground,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.border),
+              boxShadow: AppTheme.softCardShadow,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.shopping_basket_outlined,
+                      size: 18,
+                      color: AppTheme.primaryOlive,
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      '준비할 재료',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
                         color: AppTheme.textPrimary,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    backgroundColor: AppTheme.primaryOrange.withValues(
-                      alpha: 0.08,
-                    ),
-                    side: BorderSide(
-                      color: AppTheme.primaryOrange.withValues(alpha: 0.25),
-                    ),
-                    padding: EdgeInsets.zero,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: 16),
-          if (sauces.isNotEmpty) ...[
-            const Row(
-              children: [
-                Icon(Icons.opacity, size: 18, color: AppTheme.allergyRed),
-                SizedBox(width: 6),
-                Text(
-                  '소스 및 양념',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: AppTheme.textPrimary,
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: sauces
-                  .map(
-                    (e) => Chip(
-                      label: Text(
-                        e,
-                        style: const TextStyle(
-                          fontSize: 13,
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: ingredients
+                      .map(
+                        (e) => Chip(
+                          label: Text(
+                            e,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.textPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          backgroundColor: AppTheme.selectedSurface,
+                          side: BorderSide(
+                            color: AppTheme.primaryOlive.withValues(alpha: 0.2),
+                          ),
+                          padding: EdgeInsets.zero,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      )
+                      .toList(),
+                ),
+                if (sauces.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.opacity_rounded,
+                        size: 18,
+                        color: AppTheme.accentGold,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        '소스 및 양념',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
                           color: AppTheme.textPrimary,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      backgroundColor: Colors.red.shade50,
-                      side: BorderSide(color: Colors.red.shade200),
-                      padding: EdgeInsets.zero,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  )
-                  .toList(),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: sauces
+                        .map(
+                          (e) => Chip(
+                            label: Text(
+                              e,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppTheme.textPrimary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            backgroundColor: AppTheme.accentGold.withValues(
+                              alpha: 0.16,
+                            ),
+                            side: BorderSide(
+                              color: AppTheme.accentGold.withValues(
+                                alpha: 0.35,
+                              ),
+                            ),
+                            padding: EdgeInsets.zero,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 20),
-          ],
+          ),
+          const SizedBox(height: 18),
           const Row(
             children: [
               Icon(
                 Icons.menu_book_rounded,
                 size: 18,
-                color: AppTheme.successGreen,
+                color: AppTheme.primaryOliveDark,
               ),
               SizedBox(width: 6),
               Text(
@@ -639,8 +819,8 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: AppTheme.cardBackground,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.black12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.border),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -649,7 +829,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                     width: 26,
                     height: 26,
                     decoration: const BoxDecoration(
-                      color: AppTheme.primaryOrange,
+                      color: AppTheme.primaryOlive,
                       shape: BoxShape.circle,
                     ),
                     child: Center(
@@ -679,40 +859,19 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
             ),
         ],
       );
-    } else if (menu.category == '배달' &&
-        menu.mainPrice != null &&
-        menu.minOrderPrice != null &&
-        menu.sideItems.isNotEmpty) {
-      final comboResult = _deliveryComboService.calculateOptimalCombo(
+    } else if (menu.category == '배달' && menu.sideItems.isNotEmpty) {
+      final mealPlan = _deliveryComboService.buildPersonalizedMealPlan(
         menu: menu,
-        selectedIndices: _selectedSideIndices,
         preferences: _preferences,
         recommendationService: _recommendationService,
       );
 
-      final blockedSideIndices = <int>{};
-      for (int i = 0; i < menu.sideItems.length; i++) {
-        final side = menu.sideItems[i];
-        if (_recommendationService.isSideBlockedByAllergy(
-              side,
-              _preferences.allergies,
-            ) ||
-            _recommendationService.sideContainsDisliked(
-              side,
-              _preferences.dislikedIngredients,
-            )) {
-          blockedSideIndices.add(i);
-        }
-      }
-
       return DeliveryRecommendationSection(
         menu: menu,
+        outcome: _lastOutcome,
+        mealPlan: mealPlan,
         selectedSideIndices: _selectedSideIndices,
-        comboResult: comboResult,
-        blockedSideIndices: blockedSideIndices,
         onToggleSide: _toggleSideItem,
-        onApplyRecommendedCombo: () =>
-            _applyRecommendedCombo(comboResult.recommendedIndices),
       );
     }
 
@@ -732,31 +891,23 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
         color: AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppTheme.primaryOrange.withValues(alpha: 0.25),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.softCardShadow,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryOrange.withValues(alpha: 0.12),
+            decoration: const BoxDecoration(
+              color: AppTheme.selectedSurface,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.restaurant_rounded,
               size: 36,
-              color: AppTheme.primaryOrange,
+              color: AppTheme.primaryOlive,
             ),
           ),
           const SizedBox(height: 18),
@@ -765,7 +916,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
             height: 28,
             child: CircularProgressIndicator(
               strokeWidth: 3,
-              color: AppTheme.primaryOrange,
+              color: AppTheme.primaryOlive,
             ),
           ),
           const SizedBox(height: 16),
@@ -802,7 +953,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
           const Icon(
             Icons.search_off_rounded,
             size: 46,
-            color: AppTheme.primaryOrange,
+            color: AppTheme.primaryOlive,
           ),
           const SizedBox(height: 12),
           const Text(
@@ -822,7 +973,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
               decoration: BoxDecoration(
                 color: AppTheme.background,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.black12),
+                border: Border.all(color: AppTheme.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -896,7 +1047,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
             icon: const Icon(Icons.refresh, size: 18),
             label: const Text('처음으로'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.textPrimary,
+              backgroundColor: AppTheme.primaryOliveDark,
               foregroundColor: Colors.white,
               elevation: 0,
             ),
@@ -913,31 +1064,15 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              '오늘은 뭐 먹을까요?',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              '나의 취향과 식사 기록을 반영해 딱 맞는 한 끼를 추천해요.',
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.4,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 18),
+            _buildHeroBanner(),
+            const SizedBox(height: 14),
             HomePreferenceSummaryCard(
               preferences: _preferences,
               onTap: _openPreferencesScreen,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
             const Text(
-              '1. 시간대를 선택하세요',
+              '언제 먹을까요?',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
@@ -948,9 +1083,10 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _buildChoiceCard(
+                  child: _buildTimeChoiceCard(
                     cardKey: const Key('time-card-lunch'),
                     icon: Icons.wb_sunny_rounded,
+                    iconColor: AppTheme.accentGold,
                     title: '점심',
                     subtitle: '가볍고 든든한 점심 한 끼',
                     isSelected: _selectedTime[0],
@@ -964,9 +1100,10 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _buildChoiceCard(
+                  child: _buildTimeChoiceCard(
                     cardKey: const Key('time-card-dinner'),
                     icon: Icons.nightlight_round,
+                    iconColor: AppTheme.deliveryBlue,
                     title: '저녁',
                     subtitle: '하루를 마무리하는 저녁 식사',
                     isSelected: _selectedTime[1],
@@ -982,7 +1119,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
             ),
             const SizedBox(height: 18),
             const Text(
-              '2. 식사 방식을 선택하세요',
+              '어떻게 먹을까요?',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
@@ -991,34 +1128,39 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
             ),
             const SizedBox(height: 10),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: _buildChoiceCard(
-                    cardKey: const Key('category-card-delivery'),
-                    icon: Icons.delivery_dining_rounded,
-                    title: '배달',
-                    subtitle: '최소 비용 사이드 조합 추천',
-                    isSelected: _selectedCategory[0],
+                  child: _buildCategoryIllustrationCard(
+                    cardKey: const Key('category-card-home'),
+                    illustration: const HomeCookIllustration(
+                      key: Key('category-card-home-illustration'),
+                    ),
+                    title: '집밥',
+                    subtitle: '재료부터 레시피까지',
+                    isSelected: _selectedCategory[1],
                     onTap: () {
                       setState(() {
-                        _selectedCategory[0] = true;
-                        _selectedCategory[1] = false;
+                        _selectedCategory[0] = false;
+                        _selectedCategory[1] = true;
                       });
                     },
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _buildChoiceCard(
-                    cardKey: const Key('category-card-home'),
-                    icon: Icons.soup_kitchen_rounded,
-                    title: '집밥',
-                    subtitle: '재료와 단계별 레시피 제공',
-                    isSelected: _selectedCategory[1],
+                  child: _buildCategoryIllustrationCard(
+                    cardKey: const Key('category-card-delivery'),
+                    illustration: const DeliveryBagIllustration(
+                      key: Key('category-card-delivery-illustration'),
+                    ),
+                    title: '배달',
+                    subtitle: '나에게 맞는 한 끼 조합',
+                    isSelected: _selectedCategory[0],
                     onTap: () {
                       setState(() {
-                        _selectedCategory[0] = false;
-                        _selectedCategory[1] = true;
+                        _selectedCategory[0] = true;
+                        _selectedCategory[1] = false;
                       });
                     },
                   ),
@@ -1037,15 +1179,15 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
               onPressed: _isLoading ? null : () => _recommendMenu(),
               icon: const Icon(Icons.auto_awesome_rounded),
               label: const Text(
-                '메뉴 추천받기',
+                '나만의 한 끼 추천받기',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryOrange,
+                backgroundColor: AppTheme.primaryOliveDark,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 17),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 elevation: 0,
               ),
@@ -1066,15 +1208,9 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: AppTheme.cardBackground,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppTheme.border),
+            boxShadow: AppTheme.softCardShadow,
           ),
           child: menu != null
               ? Column(
@@ -1087,16 +1223,16 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: menu.category == '집밥'
-                            ? AppTheme.primaryOrange.withValues(alpha: 0.12)
+                            ? AppTheme.selectedSurface
                             : AppTheme.deliveryBlue.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        menu.category == '집밥' ? '오늘의 집밥 추천' : '오늘의 배달 추천',
+                        menu.category == '집밥' ? '오늘의 집밥 추천' : '오늘의 배달 한 끼 추천',
                         style: TextStyle(
                           fontSize: 13,
                           color: menu.category == '집밥'
-                              ? AppTheme.primaryOrange
+                              ? AppTheme.primaryOliveDark
                               : AppTheme.deliveryBlue,
                           fontWeight: FontWeight.bold,
                         ),
@@ -1107,16 +1243,16 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                       imagePath: menu.imagePath,
                       category: menu.category,
                       width: double.infinity,
-                      height: 200,
-                      borderRadius: 16,
+                      height: 220,
+                      borderRadius: 18,
                       imageKey: const Key('recommended-menu-image'),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     Text(
                       menu.name,
                       key: const Key('recommended-menu-name'),
                       style: const TextStyle(
-                        fontSize: 28,
+                        fontSize: 27,
                         fontWeight: FontWeight.w900,
                         color: AppTheme.textPrimary,
                       ),
@@ -1131,7 +1267,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: AppTheme.allergyRed.withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: AppTheme.allergyRed.withValues(alpha: 0.30),
                           ),
@@ -1160,16 +1296,13 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                         ),
                       ),
                     ],
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: Divider(color: Colors.black12),
-                    ),
+                    const SizedBox(height: 16),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: AppTheme.background,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(18),
                       ),
                       child: _buildVisualizedContent(menu),
                     ),
@@ -1193,9 +1326,9 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                             ),
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
-                              side: const BorderSide(color: Colors.black12),
+                              side: const BorderSide(color: AppTheme.border),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(14),
                               ),
                             ),
                           ),
@@ -1213,11 +1346,11 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                               style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primaryOrange,
+                              backgroundColor: AppTheme.primaryOliveDark,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(14),
                               ),
                               elevation: 0,
                             ),
@@ -1226,59 +1359,33 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextButton.icon(
-                            key: const Key('record-meal-button'),
-                            onPressed: _isLoading
-                                ? null
-                                : _confirmAndSaveMealRecord,
-                            icon: const Icon(
-                              Icons.edit_calendar_rounded,
-                              color: AppTheme.successGreen,
-                              size: 18,
-                            ),
-                            label: const Text(
-                              '식사 기록',
-                              style: TextStyle(
-                                color: AppTheme.successGreen,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            style: TextButton.styleFrom(
-                              backgroundColor: AppTheme.successGreen.withValues(
-                                alpha: 0.12,
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: TextButton.icon(
+                        key: const Key('record-meal-button'),
+                        onPressed: _isLoading
+                            ? null
+                            : _confirmAndSaveMealRecord,
+                        icon: const Icon(
+                          Icons.edit_calendar_rounded,
+                          color: AppTheme.primaryOliveDark,
+                          size: 18,
+                        ),
+                        label: const Text(
+                          '식사 기록',
+                          style: TextStyle(
+                            color: AppTheme.primaryOliveDark,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextButton.icon(
-                            key: const Key('share-result-button'),
-                            onPressed: null,
-                            icon: const Icon(Icons.ios_share, size: 18),
-                            label: const Text(
-                              '결과 공유 (준비 중)',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            style: TextButton.styleFrom(
-                              backgroundColor: Colors.grey.shade200,
-                              foregroundColor: Colors.grey.shade600,
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppTheme.selectedSurface,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 )
@@ -1297,7 +1404,7 @@ class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
           children: [
             Icon(
               Icons.restaurant_rounded,
-              color: AppTheme.primaryOrange,
+              color: AppTheme.primaryOlive,
               size: 22,
             ),
             SizedBox(width: 8),

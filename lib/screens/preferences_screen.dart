@@ -100,6 +100,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     required String subtitle,
     required IconData icon,
     required Color accentColor,
+    required Color chipSelectedBg,
     required List<String> presets,
     required List<String> selectedItems,
     required TextEditingController controller,
@@ -118,14 +119,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
       decoration: BoxDecoration(
         color: AppTheme.cardBackground,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accentColor.withValues(alpha: 0.22)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.softCardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,11 +227,11 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 ),
                 selected: isSelected,
                 onSelected: (_) => _toggleItem(selectedItems, preset),
-                selectedColor: accentColor.withValues(alpha: 0.14),
+                selectedColor: chipSelectedBg,
                 backgroundColor: AppTheme.background,
                 checkmarkColor: accentColor,
                 side: BorderSide(
-                  color: isSelected ? accentColor : Colors.black12,
+                  color: isSelected ? accentColor : AppTheme.border,
                   width: isSelected ? 1.4 : 1.0,
                 ),
               );
@@ -266,7 +261,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     ),
                   ),
                   selected: true,
-                  selectedColor: accentColor.withValues(alpha: 0.14),
+                  selectedColor: chipSelectedBg,
                   deleteIconColor: accentColor,
                   onDeleted: () {
                     setState(() {
@@ -356,7 +351,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 title: '싫어하는 재료',
                 subtitle: '선택한 재료가 포함된 메뉴와 배달 사이드는 일반 추천에서 제외됩니다.',
                 icon: Icons.block_rounded,
-                accentColor: AppTheme.primaryOrange,
+                accentColor: AppTheme.primaryOliveDark,
+                chipSelectedBg: AppTheme.selectedSurface,
                 presets: UserPreferences.presetDislikedIngredients,
                 selectedItems: _disliked,
                 controller: _dislikedController,
@@ -371,6 +367,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 subtitle: '알레르기 포함 확인 메뉴와 성분 정보가 확인되지 않은 메뉴를 일반 추천에서 제외합니다.',
                 icon: Icons.health_and_safety_outlined,
                 accentColor: AppTheme.allergyRed,
+                chipSelectedBg: AppTheme.allergyRed.withValues(alpha: 0.12),
                 presets: UserPreferences.presetAllergies,
                 selectedItems: _allergies,
                 controller: _allergyController,
@@ -392,7 +389,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryOrange,
+                    backgroundColor: AppTheme.primaryOliveDark,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(

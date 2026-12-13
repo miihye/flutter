@@ -6,20 +6,30 @@ import '../models/user_preferences.dart';
 
 class RecommendationOutcome {
   final MenuData? menu;
+  final String selectedTime;
+  final String selectedCategory;
   final int baseCount;
   final int allergyExcludedCount;
   final int dislikedExcludedCount;
   final int recentExcludedCount;
+  final int appliedDislikedCount;
+  final int appliedAllergyCount;
+  final int appliedRecentCount;
   final bool relaxedDisliked;
   final bool relaxedRecent;
   final String? allergyNotice;
 
   const RecommendationOutcome({
     required this.menu,
+    required this.selectedTime,
+    required this.selectedCategory,
     required this.baseCount,
     required this.allergyExcludedCount,
     required this.dislikedExcludedCount,
     required this.recentExcludedCount,
+    this.appliedDislikedCount = 0,
+    this.appliedAllergyCount = 0,
+    this.appliedRecentCount = 0,
     this.relaxedDisliked = false,
     this.relaxedRecent = false,
     this.allergyNotice,
@@ -28,11 +38,35 @@ class RecommendationOutcome {
   bool get hasMenu => menu != null;
 }
 
+enum SideBlockReasonType {
+  none,
+  allergyConfirmed,
+  allergyUnconfirmed,
+  disliked,
+}
+
+class SideEvaluationResult {
+  final SideBlockReasonType reasonType;
+  final List<String> matchedAllergens;
+  final List<String> matchedDisliked;
+
+  const SideEvaluationResult({
+    required this.reasonType,
+    this.matchedAllergens = const [],
+    this.matchedDisliked = const [],
+  });
+
+  bool get isBlocked => reasonType != SideBlockReasonType.none;
+  bool get isAllergyBlocked =>
+      reasonType == SideBlockReasonType.allergyConfirmed ||
+      reasonType == SideBlockReasonType.allergyUnconfirmed;
+}
+
 class RecommendationService {
   const RecommendationService();
 
   static const Map<String, List<String>> _ingredientAliases = {
-    '파': ['대파', '쪽파', '실파', '쪽파', '파기름'],
+    '파': ['대파', '쪽파', '실파', '파기름'],
     '해산물': ['새우', '게', '오징어', '조개', '미역', '연어', '참치', '날치알', '어묵'],
     '버섯': ['팽이버섯', '표고버섯', '새송이버섯', '느타리버섯', '버섯'],
     '달걀': ['계란', '달걀', '특란', '노른자', '마요네즈'],
@@ -110,15 +144,30 @@ class RecommendationService {
     return false;
   }
 
+  AllergyIngredientStatus _resolveAllergyStatus(
+    Map<String, AllergyIngredientStatus> map,
+    String allergen,
+  ) {
+    final trimmed = allergen.trim();
+    if (map.containsKey(trimmed)) {
+      return map[trimmed]!;
+    }
+    if (trimmed == '계란' && map.containsKey('달걀')) {
+      return map['달걀']!;
+    }
+    if (trimmed == '달걀' && map.containsKey('계란')) {
+      return map['계란']!;
+    }
+    return AllergyIngredientStatus.unconfirmed;
+  }
+
   /// 알레르기 재료별 판정:
   /// - confirmedIncluded 또는 unconfirmed가 하나라도 있으면 제외 (일반 추천 불가)
   /// - 등록된 모든 알레르기가 명시적으로 notInRecipe일 때만 통과
   bool isMenuBlockedByAllergy(MenuData menu, List<String> allergies) {
     if (allergies.isEmpty) return false;
     for (final allergen in allergies) {
-      final status =
-          menu.allergyStatusMap[allergen] ??
-          AllergyIngredientStatus.unconfirmed;
+      final status = _resolveAllergyStatus(menu.allergyStatusMap, allergen);
       if (status == AllergyIngredientStatus.confirmedIncluded ||
           status == AllergyIngredientStatus.unconfirmed) {
         return true;
@@ -130,15 +179,64 @@ class RecommendationService {
   bool isSideBlockedByAllergy(DeliverySideItem side, List<String> allergies) {
     if (allergies.isEmpty) return false;
     for (final allergen in allergies) {
-      final status =
-          side.allergyStatusMap[allergen] ??
-          AllergyIngredientStatus.unconfirmed;
+      final status = _resolveAllergyStatus(side.allergyStatusMap, allergen);
       if (status == AllergyIngredientStatus.confirmedIncluded ||
           status == AllergyIngredientStatus.unconfirmed) {
         return true;
       }
     }
     return false;
+  }
+
+  /// 사이드 메뉴의 알레르기(우선) 및 비선호 제외 사유와 원인 재료를 상세 판정한다.
+  SideEvaluationResult evaluateSide(
+    DeliverySideItem side,
+    UserPreferences preferences,
+  ) {
+    final confirmedAllergens = <String>[];
+    final unconfirmedAllergens = <String>[];
+
+    for (final allergen in preferences.allergies) {
+      final status = _resolveAllergyStatus(side.allergyStatusMap, allergen);
+      if (status == AllergyIngredientStatus.confirmedIncluded) {
+        confirmedAllergens.add(allergen);
+      } else if (status == AllergyIngredientStatus.unconfirmed) {
+        unconfirmedAllergens.add(allergen);
+      }
+    }
+
+    if (confirmedAllergens.isNotEmpty) {
+      return SideEvaluationResult(
+        reasonType: SideBlockReasonType.allergyConfirmed,
+        matchedAllergens: confirmedAllergens,
+      );
+    }
+    if (unconfirmedAllergens.isNotEmpty) {
+      return SideEvaluationResult(
+        reasonType: SideBlockReasonType.allergyUnconfirmed,
+        matchedAllergens: unconfirmedAllergens,
+      );
+    }
+
+    final matchedDisliked = <String>[];
+    final corpus = [side.name, side.description, ...side.ingredients];
+    for (final disliked in preferences.dislikedIngredients) {
+      final hasMatch = corpus.any(
+        (text) => matchesIngredientText(text, disliked),
+      );
+      if (hasMatch) {
+        matchedDisliked.add(disliked);
+      }
+    }
+
+    if (matchedDisliked.isNotEmpty) {
+      return SideEvaluationResult(
+        reasonType: SideBlockReasonType.disliked,
+        matchedDisliked: matchedDisliked,
+      );
+    }
+
+    return const SideEvaluationResult(reasonType: SideBlockReasonType.none);
   }
 
   String? buildAllergyNotice(MenuData menu, UserPreferences preferences) {
@@ -195,8 +293,10 @@ class RecommendationService {
     // 5단계: 최근 7일간 실제 먹은 메뉴(동일 groupId 포함) 제외
     final excludedMenuIds = <String>{};
     final excludedGroupIds = <String>{};
+    int activeRecentRecords = 0;
     for (final record in mealRecords) {
       if (record.isExcludedOn(referenceDate)) {
+        activeRecentRecords++;
         excludedMenuIds.add(record.menuId);
         excludedGroupIds.add(record.groupId);
       }
@@ -218,10 +318,17 @@ class RecommendationService {
     if (afterRecent.isEmpty) {
       return RecommendationOutcome(
         menu: null,
+        selectedTime: time,
+        selectedCategory: category,
         baseCount: baseList.length,
         allergyExcludedCount: allergyExcludedCount,
         dislikedExcludedCount: dislikedExcludedCount,
         recentExcludedCount: recentExcludedCount,
+        appliedDislikedCount: allowDislikedOverride
+            ? 0
+            : preferences.dislikedIngredients.length,
+        appliedAllergyCount: preferences.allergies.length,
+        appliedRecentCount: allowRecentOverride ? 0 : activeRecentRecords,
         relaxedDisliked: allowDislikedOverride,
         relaxedRecent: allowRecentOverride,
       );
@@ -244,10 +351,17 @@ class RecommendationService {
 
     return RecommendationOutcome(
       menu: selected,
+      selectedTime: time,
+      selectedCategory: category,
       baseCount: baseList.length,
       allergyExcludedCount: allergyExcludedCount,
       dislikedExcludedCount: dislikedExcludedCount,
       recentExcludedCount: recentExcludedCount,
+      appliedDislikedCount: allowDislikedOverride
+          ? 0
+          : preferences.dislikedIngredients.length,
+      appliedAllergyCount: preferences.allergies.length,
+      appliedRecentCount: allowRecentOverride ? 0 : activeRecentRecords,
       relaxedDisliked: allowDislikedOverride,
       relaxedRecent: allowRecentOverride,
       allergyNotice: buildAllergyNotice(selected, preferences),

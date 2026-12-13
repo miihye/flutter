@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../models/meal_record.dart';
-import '../models/menu_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/menu_image_view.dart';
 
@@ -243,23 +242,15 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                           child: Container(
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? AppTheme.primaryOrange.withValues(
-                                      alpha: 0.16,
-                                    )
+                                  ? AppTheme.primaryOlive
                                   : isToday
-                                  ? AppTheme.background
+                                  ? AppTheme.selectedSurface
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(10),
-                              border: isSelected
+                              border: isToday && !isSelected
                                   ? Border.all(
-                                      color: AppTheme.primaryOrange,
+                                      color: AppTheme.accentGold,
                                       width: 1.5,
-                                    )
-                                  : isToday
-                                  ? Border.all(
-                                      color: AppTheme.primaryOrange.withValues(
-                                        alpha: 0.55,
-                                      ),
                                     )
                                   : null,
                             ),
@@ -274,7 +265,7 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                                         ? FontWeight.bold
                                         : FontWeight.w500,
                                     color: isSelected
-                                        ? AppTheme.primaryOrange
+                                        ? Colors.white
                                         : AppTheme.textPrimary,
                                   ),
                                 ),
@@ -292,8 +283,10 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                                             margin: const EdgeInsets.symmetric(
                                               horizontal: 1,
                                             ),
-                                            decoration: const BoxDecoration(
-                                              color: AppTheme.primaryOrange,
+                                            decoration: BoxDecoration(
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : AppTheme.primaryOlive,
                                               shape: BoxShape.circle,
                                             ),
                                           ),
@@ -304,8 +297,10 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                                             margin: const EdgeInsets.symmetric(
                                               horizontal: 1,
                                             ),
-                                            decoration: const BoxDecoration(
-                                              color: AppTheme.deliveryBlue,
+                                            decoration: BoxDecoration(
+                                              color: isSelected
+                                                  ? AppTheme.accentGold
+                                                  : AppTheme.deliveryBlue,
                                               shape: BoxShape.circle,
                                             ),
                                           ),
@@ -326,7 +321,7 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                           width: 8,
                           height: 8,
                           decoration: const BoxDecoration(
-                            color: AppTheme.primaryOrange,
+                            color: AppTheme.primaryOlive,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -439,9 +434,7 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: record.category == '집밥'
-                                          ? AppTheme.primaryOrange.withValues(
-                                              alpha: 0.12,
-                                            )
+                                          ? AppTheme.selectedSurface
                                           : AppTheme.deliveryBlue.withValues(
                                               alpha: 0.10,
                                             ),
@@ -453,7 +446,7 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                         color: record.category == '집밥'
-                                            ? AppTheme.primaryOrange
+                                            ? AppTheme.primaryOliveDark
                                             : AppTheme.deliveryBlue,
                                       ),
                                     ),
@@ -491,11 +484,10 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                                 ),
                               ),
                               if (record.category == '배달' &&
-                                  record.estimatedTotalPrice != null) ...[
+                                  record.selectedSides.isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
-                                  '예상 금액: ${formatWon(record.estimatedTotalPrice!)}'
-                                  '${record.selectedSides.isNotEmpty ? ' · 사이드: ${record.selectedSides.join(', ')}' : ''}',
+                                  '선택한 사이드: ${record.selectedSides.join(', ')}',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppTheme.textSecondary,
@@ -509,9 +501,7 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.primaryOrange.withValues(
-                                    alpha: 0.10,
-                                  ),
+                                  color: AppTheme.selectedSurface,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -519,7 +509,7 @@ class _MealCalendarScreenState extends State<MealCalendarScreen> {
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: AppTheme.primaryOrange,
+                                    color: AppTheme.primaryOliveDark,
                                   ),
                                 ),
                               ),

@@ -15,83 +15,172 @@ class HomePreferenceSummaryCard extends StatelessWidget {
     required this.onTap,
   });
 
+  static const int _maxVisibleItemsPerGroup = 3;
+
+  List<Widget> _buildIngredientChips({
+    required String prefix,
+    required List<String> items,
+    required Color backgroundColor,
+    required Color borderColor,
+    required Color textColor,
+  }) {
+    if (items.isEmpty) {
+      return const [];
+    }
+    final visible = items.take(_maxVisibleItemsPerGroup).toList();
+    final remaining = items.length - visible.length;
+
+    return [
+      for (int i = 0; i < visible.length; i++)
+        _buildTagChip(
+          label: i == 0 ? '$prefix: ${visible[i]}' : visible[i],
+          backgroundColor: backgroundColor,
+          borderColor: borderColor,
+          textColor: textColor,
+        ),
+      if (remaining > 0)
+        _buildTagChip(
+          label: '+$remaining',
+          backgroundColor: backgroundColor,
+          borderColor: borderColor,
+          textColor: textColor,
+        ),
+    ];
+  }
+
+  Widget _buildTagChip({
+    required String label,
+    required Color backgroundColor,
+    required Color borderColor,
+    required Color textColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: textColor,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final disliked = preferences.dislikedIngredients;
+    final allergies = preferences.allergies;
+    final hasAnyPreference = disliked.isNotEmpty || allergies.isNotEmpty;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppTheme.primaryOrange.withValues(alpha: 0.22),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.softCardShadow,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryOrange.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.tune_rounded,
-              color: AppTheme.primaryOrange,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '나의 음식 취향',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: AppTheme.selectedSurface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.tune_rounded,
+                  color: AppTheme.primaryOlive,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '나의 음식 취향',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '비선호 ${disliked.length}개 · 알레르기 ${allergies.length}개',
+                      key: const Key('home-preferences-count'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                key: const Key('home-preferences-card'),
+                onPressed: onTap,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primaryOliveDark,
+                  backgroundColor: AppTheme.background,
+                  side: const BorderSide(color: AppTheme.border),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '비선호 ${preferences.dislikedIngredients.length}개 · 알레르기 ${preferences.allergies.length}개',
-                  key: const Key('home-preferences-count'),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppTheme.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
+                child: const Text(
+                  '설정 변경',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!hasAnyPreference)
+            const Text(
+              '설정된 재료가 없어요',
+              key: Key('home-preferences-empty'),
+              style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+            )
+          else
+            Wrap(
+              key: const Key('home-preferences-tags'),
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ..._buildIngredientChips(
+                  prefix: '비선호',
+                  items: disliked,
+                  backgroundColor: AppTheme.selectedSurface,
+                  borderColor: AppTheme.primaryOlive.withValues(alpha: 0.35),
+                  textColor: AppTheme.primaryOliveDark,
+                ),
+                ..._buildIngredientChips(
+                  prefix: '알레르기',
+                  items: allergies,
+                  backgroundColor: AppTheme.allergyRed.withValues(alpha: 0.08),
+                  borderColor: AppTheme.allergyRed.withValues(alpha: 0.35),
+                  textColor: AppTheme.allergyRed,
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            key: const Key('home-preferences-card'),
-            onPressed: onTap,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.primaryOrange,
-              side: BorderSide(
-                color: AppTheme.primaryOrange.withValues(alpha: 0.45),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: const Text(
-              '설정 변경',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-          ),
         ],
       ),
     );
@@ -122,15 +211,9 @@ class HomeRecentMealsCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.softCardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,7 +223,7 @@ class HomeRecentMealsCard extends StatelessWidget {
               const Icon(
                 Icons.history_rounded,
                 size: 19,
-                color: AppTheme.primaryOrange,
+                color: AppTheme.primaryOlive,
               ),
               const SizedBox(width: 6),
               const Expanded(
@@ -157,7 +240,7 @@ class HomeRecentMealsCard extends StatelessWidget {
                 key: const Key('view-all-meal-records-button'),
                 onPressed: onViewAll,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.primaryOrange,
+                  foregroundColor: AppTheme.primaryOliveDark,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
@@ -172,13 +255,13 @@ class HomeRecentMealsCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: AppTheme.background,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Row(
               children: [
@@ -218,11 +301,11 @@ class HomeRecentMealsCard extends StatelessWidget {
                     MenuImageView(
                       imagePath: imagePathForMenuId?.call(record.menuId),
                       category: record.category,
-                      width: 44,
-                      height: 44,
-                      borderRadius: 10,
+                      width: 46,
+                      height: 46,
+                      borderRadius: 12,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,12 +333,12 @@ class HomeRecentMealsCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
+                        horizontal: 10,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: record.category == '집밥'
-                            ? AppTheme.primaryOrange.withValues(alpha: 0.12)
+                            ? AppTheme.selectedSurface
                             : AppTheme.deliveryBlue.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -265,7 +348,7 @@ class HomeRecentMealsCard extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                           color: record.category == '집밥'
-                              ? AppTheme.primaryOrange
+                              ? AppTheme.primaryOliveDark
                               : AppTheme.deliveryBlue,
                         ),
                       ),
