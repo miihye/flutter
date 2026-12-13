@@ -1,0 +1,1334 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../data/menu_data.dart';
+import '../models/meal_record.dart';
+import '../models/menu_models.dart';
+import '../models/user_preferences.dart';
+import '../services/delivery_combo_service.dart';
+import '../services/recommendation_service.dart';
+import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/delivery_recommendation_section.dart';
+import '../widgets/home_summary_cards.dart';
+import '../widgets/menu_image_view.dart';
+import 'meal_calendar_screen.dart';
+import 'preferences_screen.dart';
+
+class MenuRouletteScreen extends StatefulWidget {
+  final List<MenuData>? menuList;
+  final StorageService? storageService;
+  final DateTime Function()? nowProvider;
+  final Duration loadingDuration;
+
+  const MenuRouletteScreen({
+    super.key,
+    this.menuList,
+    this.storageService,
+    this.nowProvider,
+    this.loadingDuration = const Duration(milliseconds: 350),
+  });
+
+  static List<MenuData> get defaultMenuList => defaultMenuDataset;
+
+  @override
+  State<MenuRouletteScreen> createState() => _MenuRouletteScreenState();
+}
+
+class _MenuRouletteScreenState extends State<MenuRouletteScreen> {
+  final List<bool> _selectedTime = [false, false];
+  final List<bool> _selectedCategory = [false, false];
+  final Set<int> _selectedSideIndices = {};
+
+  final RecommendationService _recommendationService =
+      const RecommendationService();
+  final DeliveryComboService _deliveryComboService =
+      const DeliveryComboService();
+  late final StorageService _storageService;
+
+  UserPreferences _preferences = const UserPreferences();
+  List<MealRecord> _mealRecords = [];
+  RecommendationOutcome? _lastOutcome;
+  MenuData? _recommendedMenu;
+  bool _hasSearched = false;
+  bool _isLoading = false;
+
+  List<MenuData> get _menuList =>
+      widget.menuList ?? MenuRouletteScreen.defaultMenuList;
+
+  DateTime get _now => (widget.nowProvider ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    _storageService = widget.storageService ?? StorageService();
+    _loadPersistedData();
+  }
+
+  Future<void> _loadPersistedData() async {
+    final loadedPrefs = await _storageService.loadPreferences();
+    final loadedRecords = await _storageService.loadMealRecords();
+    if (!mounted) return;
+    setState(() {
+      _preferences = loadedPrefs;
+      _mealRecords = loadedRecords;
+    });
+  }
+
+  String? _imagePathForMenuId(String menuId) {
+    for (final m in _menuList) {
+      if (m.effectiveId == menuId) {
+        return m.imagePath;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _recommendMenu({
+    bool allowDislikedOverride = false,
+    bool allowRecentOverride = false,
+  }) async {
+    if (_isLoading) return;
+
+    if (!_selectedTime.contains(true) || !_selectedCategory.contains(true)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            '시간대와 식사 방식을 모두 선택해주세요!',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+          ),
+          backgroundColor: Colors.blueGrey.shade700,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    if (widget.loadingDuration > Duration.zero) {
+      await Future<void>.delayed(widget.loadingDuration);
+    }
+
+    if (!mounted) return;
+
+    final selectedTimeStr = _selectedTime[0] ? '점심' : '저녁';
+    final selectedCategoryStr = _selectedCategory[0] ? '배달' : '집밥';
+
+    final outcome = _recommendationService.recommend(
+      menuList: _menuList,
+      time: selectedTimeStr,
+      category: selectedCategoryStr,
+      preferences: _preferences,
+      mealRecords: _mealRecords,
+      previousMenu: _recommendedMenu,
+      now: _now,
+      allowDislikedOverride: allowDislikedOverride,
+      allowRecentOverride: allowRecentOverride,
+    );
+
+    setState(() {
+      _isLoading = false;
+      _hasSearched = true;
+      _selectedSideIndices.clear();
+      _lastOutcome = outcome;
+      _recommendedMenu = outcome.menu;
+    });
+  }
+
+  void _resetSelection() {
+    if (_isLoading) return;
+    setState(() {
+      _selectedTime[0] = false;
+      _selectedTime[1] = false;
+      _selectedCategory[0] = false;
+      _selectedCategory[1] = false;
+      _selectedSideIndices.clear();
+      _hasSearched = false;
+      _recommendedMenu = null;
+      _lastOutcome = null;
+    });
+  }
+
+  void _toggleSideItem(int index) {
+    setState(() {
+      if (_selectedSideIndices.contains(index)) {
+        _selectedSideIndices.remove(index);
+      } else {
+        _selectedSideIndices.add(index);
+      }
+    });
+  }
+
+  void _applyRecommendedCombo(List<int> recommendedIndices) {
+    if (recommendedIndices.isEmpty) return;
+    setState(() {
+      _selectedSideIndices.addAll(recommendedIndices);
+    });
+  }
+
+  Future<void> _openPreferencesScreen() async {
+    final updated = await Navigator.of(context).push<UserPreferences>(
+      MaterialPageRoute(
+        builder: (_) => PreferencesScreen(
+          initialPreferences: _preferences,
+          onSave: _storageService.savePreferences,
+        ),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _preferences = updated;
+      });
+    }
+  }
+
+  Future<void> _openCalendarScreen() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => MealCalendarScreen(
+          initialRecords: _mealRecords,
+          initialFocusedMonth: _now,
+          imagePathForMenuId: _imagePathForMenuId,
+          onDeleteRecord: _deleteMealRecord,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteMealRecord(String recordId) async {
+    final updated = _mealRecords.where((r) => r.id != recordId).toList();
+    await _storageService.saveMealRecords(updated);
+    if (!mounted) return;
+    setState(() {
+      _mealRecords = updated;
+    });
+  }
+
+  Future<void> _confirmAndSaveMealRecord() async {
+    final menu = _recommendedMenu;
+    if (menu == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text(
+            '식사 기록 확인',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: Text('오늘 이 메뉴를 드셨나요?\n(${menu.name})'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('아니요'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryOrange,
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
+              child: const Text('네, 먹었어요'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    final now = _now;
+    final selectedSides = <String>[];
+    int? estimatedTotal;
+    if (menu.category == '배달' && menu.mainPrice != null) {
+      int sideSum = 0;
+      for (final idx in _selectedSideIndices) {
+        if (idx >= 0 && idx < menu.sideItems.length) {
+          selectedSides.add(menu.sideItems[idx].name);
+          sideSum += menu.sideItems[idx].price;
+        }
+      }
+      estimatedTotal = menu.mainPrice! + sideSum;
+    }
+
+    final record = MealRecord(
+      id: '${now.microsecondsSinceEpoch}_${menu.effectiveId}',
+      menuId: menu.effectiveId,
+      menuName: menu.name,
+      groupId: menu.effectiveGroupId,
+      eatenAt: now,
+      time: menu.time,
+      category: menu.category,
+      selectedSides: selectedSides,
+      estimatedTotalPrice: estimatedTotal,
+    );
+
+    final updated = [record, ..._mealRecords];
+    await _storageService.saveMealRecords(updated);
+    if (!mounted) return;
+    setState(() {
+      _mealRecords = updated;
+    });
+    _showInfoSnackbar('${menu.name}이(가) 캘린더에 기록되었습니다! (7일간 추천 제외)');
+  }
+
+  void _showInfoSnackbar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: AppTheme.successGreen,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Widget _buildChoiceCard({
+    required Key cardKey,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: isSelected
+          ? AppTheme.primaryOrange.withValues(alpha: 0.10)
+          : AppTheme.cardBackground,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: cardKey,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isSelected ? AppTheme.primaryOrange : Colors.black12,
+              width: isSelected ? 1.8 : 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppTheme.primaryOrange
+                          : AppTheme.background,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: isSelected ? Colors.white : AppTheme.textSecondary,
+                    ),
+                  ),
+                  Icon(
+                    isSelected
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    size: 20,
+                    color: isSelected
+                        ? AppTheme.primaryOrange
+                        : Colors.grey.shade400,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: isSelected
+                      ? AppTheme.primaryOrange
+                      : AppTheme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetaBadge({
+    required IconData icon,
+    required String label,
+    required Color backgroundColor,
+    required Color borderColor,
+    required Color foregroundColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: foregroundColor),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: foregroundColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopMetaBadges(MenuData menu) {
+    final badges = <Widget>[];
+
+    if (menu.category == '집밥') {
+      if (menu.cookingTime != null && menu.cookingTime!.isNotEmpty) {
+        badges.add(
+          _buildMetaBadge(
+            icon: Icons.schedule,
+            label: '조리 시간 ${menu.cookingTime}',
+            backgroundColor: AppTheme.primaryOrange.withValues(alpha: 0.10),
+            borderColor: AppTheme.primaryOrange.withValues(alpha: 0.30),
+            foregroundColor: AppTheme.primaryOrange,
+          ),
+        );
+      }
+      if (menu.difficulty != null && menu.difficulty!.isNotEmpty) {
+        badges.add(
+          _buildMetaBadge(
+            icon: Icons.signal_cellular_alt,
+            label: '난이도 ${menu.difficulty}',
+            backgroundColor: AppTheme.successGreen.withValues(alpha: 0.10),
+            borderColor: AppTheme.successGreen.withValues(alpha: 0.30),
+            foregroundColor: AppTheme.successGreen,
+          ),
+        );
+      }
+    } else if (menu.category == '배달') {
+      if (menu.mainPrice != null) {
+        badges.add(
+          _buildMetaBadge(
+            icon: Icons.payments_outlined,
+            label: '메인 ${formatWon(menu.mainPrice!)}',
+            backgroundColor: Colors.blueGrey.shade50,
+            borderColor: Colors.blueGrey.shade200,
+            foregroundColor: Colors.blueGrey.shade800,
+          ),
+        );
+      }
+      if (menu.minOrderPrice != null) {
+        badges.add(
+          _buildMetaBadge(
+            icon: Icons.delivery_dining,
+            label: '최소 주문 ${formatWon(menu.minOrderPrice!)}',
+            backgroundColor: AppTheme.deliveryBlue.withValues(alpha: 0.10),
+            borderColor: AppTheme.deliveryBlue.withValues(alpha: 0.30),
+            foregroundColor: AppTheme.deliveryBlue,
+          ),
+        );
+      }
+    }
+
+    if (badges.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: badges,
+      ),
+    );
+  }
+
+  List<String> _parseRecipeSteps(String recipePart) {
+    final lines = recipePart
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    return lines;
+  }
+
+  String _stripStepNumberPrefix(String stepText) {
+    return stepText.replaceFirst(RegExp(r'^\d+\.\s*'), '');
+  }
+
+  Widget _buildVisualizedContent(MenuData menu) {
+    if (menu.category == '집밥' && menu.infoContent.contains('재료:')) {
+      final parts = menu.infoContent.split('\n\n');
+      final topPart = parts[0];
+      final recipePart = parts.length > 1 ? parts[1] : '';
+
+      final topLines = topPart.split('\n');
+      final ingredientsStr = topLines[0].replaceAll('재료:', '').trim();
+      final sauceStr = topLines.length > 1
+          ? topLines[1].replaceAll('소스:', '').trim()
+          : '';
+
+      final ingredients = ingredientsStr
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final sauces = sauceStr.isNotEmpty
+          ? sauceStr
+                .split(',')
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList()
+          : <String>[];
+      final recipeSteps = _parseRecipeSteps(recipePart);
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.shopping_basket_outlined,
+                size: 18,
+                color: AppTheme.primaryOrange,
+              ),
+              SizedBox(width: 6),
+              Text(
+                '준비할 재료',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: ingredients
+                .map(
+                  (e) => Chip(
+                    label: Text(
+                      e,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    backgroundColor: AppTheme.primaryOrange.withValues(
+                      alpha: 0.08,
+                    ),
+                    side: BorderSide(
+                      color: AppTheme.primaryOrange.withValues(alpha: 0.25),
+                    ),
+                    padding: EdgeInsets.zero,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 16),
+          if (sauces.isNotEmpty) ...[
+            const Row(
+              children: [
+                Icon(Icons.opacity, size: 18, color: AppTheme.allergyRed),
+                SizedBox(width: 6),
+                Text(
+                  '소스 및 양념',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: sauces
+                  .map(
+                    (e) => Chip(
+                      label: Text(
+                        e,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      backgroundColor: Colors.red.shade50,
+                      side: BorderSide(color: Colors.red.shade200),
+                      padding: EdgeInsets.zero,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 20),
+          ],
+          const Row(
+            children: [
+              Icon(
+                Icons.menu_book_rounded,
+                size: 18,
+                color: AppTheme.successGreen,
+              ),
+              SizedBox(width: 6),
+              Text(
+                '단계별 레시피',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (int i = 0; i < recipeSteps.length; i++)
+            Container(
+              key: Key('recipe-step-card-$i'),
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppTheme.cardBackground,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.black12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.primaryOrange,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        '${i + 1}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _stripStepNumberPrefix(recipeSteps[i]),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.55,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    } else if (menu.category == '배달' &&
+        menu.mainPrice != null &&
+        menu.minOrderPrice != null &&
+        menu.sideItems.isNotEmpty) {
+      final comboResult = _deliveryComboService.calculateOptimalCombo(
+        menu: menu,
+        selectedIndices: _selectedSideIndices,
+        preferences: _preferences,
+        recommendationService: _recommendationService,
+      );
+
+      final blockedSideIndices = <int>{};
+      for (int i = 0; i < menu.sideItems.length; i++) {
+        final side = menu.sideItems[i];
+        if (_recommendationService.isSideBlockedByAllergy(
+              side,
+              _preferences.allergies,
+            ) ||
+            _recommendationService.sideContainsDisliked(
+              side,
+              _preferences.dislikedIngredients,
+            )) {
+          blockedSideIndices.add(i);
+        }
+      }
+
+      return DeliveryRecommendationSection(
+        menu: menu,
+        selectedSideIndices: _selectedSideIndices,
+        comboResult: comboResult,
+        blockedSideIndices: blockedSideIndices,
+        onToggleSide: _toggleSideItem,
+        onApplyRecommendedCombo: () =>
+            _applyRecommendedCombo(comboResult.recommendedIndices),
+      );
+    }
+
+    return Text(
+      menu.infoContent,
+      style: const TextStyle(
+        fontSize: 15,
+        height: 1.8,
+        color: AppTheme.textSecondary,
+      ),
+    );
+  }
+
+  Widget _buildLoadingCard() {
+    return Container(
+      key: const Key('recommendation-loading-view'),
+      padding: const EdgeInsets.all(32),
+      decoration: BoxDecoration(
+        color: AppTheme.cardBackground,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppTheme.primaryOrange.withValues(alpha: 0.25),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryOrange.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.restaurant_rounded,
+              size: 36,
+              color: AppTheme.primaryOrange,
+            ),
+          ),
+          const SizedBox(height: 18),
+          const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              color: AppTheme.primaryOrange,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            '나에게 맞는 메뉴를 찾고 있어요!',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyRecommendationView() {
+    final outcome = _lastOutcome;
+    final canRelaxDisliked =
+        outcome != null &&
+        outcome.dislikedExcludedCount > 0 &&
+        !outcome.relaxedDisliked;
+    final canRelaxRecent =
+        outcome != null &&
+        outcome.recentExcludedCount > 0 &&
+        !outcome.relaxedRecent;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.search_off_rounded,
+            size: 46,
+            color: AppTheme.primaryOrange,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            '해당 조건에 일치하는 메뉴가 없어요!',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          if (outcome != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppTheme.background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.black12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '선택 조건 전체 후보: ${outcome.baseCount}개',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '• 알레르기 포함/미확인 제외: ${outcome.allergyExcludedCount}개 (완화 불가)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.allergyRed,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '• 비선호 재료 포함 제외: ${outcome.dislikedExcludedCount}개',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    '• 최근 7일 내 먹은 메뉴(동일 그룹 포함) 제외: ${outcome.recentExcludedCount}개',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (canRelaxDisliked) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                key: const Key('relax-disliked-button'),
+                onPressed: () => _recommendMenu(
+                  allowDislikedOverride: true,
+                  allowRecentOverride: outcome.relaxedRecent,
+                ),
+                child: const Text('비선호 재료 조건만 이번 추천에서 완화하기'),
+              ),
+            ),
+          ],
+          if (canRelaxRecent) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                key: const Key('relax-recent-button'),
+                onPressed: () => _recommendMenu(
+                  allowDislikedOverride: outcome.relaxedDisliked,
+                  allowRecentOverride: true,
+                ),
+                child: const Text('최근 7일 식사 제외 조건만 이번 추천에서 완화하기'),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: _resetSelection,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('처음으로'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.textPrimary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHomeBody() {
+    return SingleChildScrollView(
+      child: ResponsiveContentContainer(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '오늘은 뭐 먹을까요?',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '나의 취향과 식사 기록을 반영해 딱 맞는 한 끼를 추천해요.',
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 18),
+            HomePreferenceSummaryCard(
+              preferences: _preferences,
+              onTap: _openPreferencesScreen,
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              '1. 시간대를 선택하세요',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildChoiceCard(
+                    cardKey: const Key('time-card-lunch'),
+                    icon: Icons.wb_sunny_rounded,
+                    title: '점심',
+                    subtitle: '가볍고 든든한 점심 한 끼',
+                    isSelected: _selectedTime[0],
+                    onTap: () {
+                      setState(() {
+                        _selectedTime[0] = true;
+                        _selectedTime[1] = false;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildChoiceCard(
+                    cardKey: const Key('time-card-dinner'),
+                    icon: Icons.nightlight_round,
+                    title: '저녁',
+                    subtitle: '하루를 마무리하는 저녁 식사',
+                    isSelected: _selectedTime[1],
+                    onTap: () {
+                      setState(() {
+                        _selectedTime[0] = false;
+                        _selectedTime[1] = true;
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              '2. 식사 방식을 선택하세요',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildChoiceCard(
+                    cardKey: const Key('category-card-delivery'),
+                    icon: Icons.delivery_dining_rounded,
+                    title: '배달',
+                    subtitle: '최소 비용 사이드 조합 추천',
+                    isSelected: _selectedCategory[0],
+                    onTap: () {
+                      setState(() {
+                        _selectedCategory[0] = true;
+                        _selectedCategory[1] = false;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildChoiceCard(
+                    cardKey: const Key('category-card-home'),
+                    icon: Icons.soup_kitchen_rounded,
+                    title: '집밥',
+                    subtitle: '재료와 단계별 레시피 제공',
+                    isSelected: _selectedCategory[1],
+                    onTap: () {
+                      setState(() {
+                        _selectedCategory[0] = false;
+                        _selectedCategory[1] = true;
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            HomeRecentMealsCard(
+              mealRecords: _mealRecords,
+              imagePathForMenuId: _imagePathForMenuId,
+              onViewAll: _openCalendarScreen,
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              key: const Key('recommend-submit-button'),
+              onPressed: _isLoading ? null : () => _recommendMenu(),
+              icon: const Icon(Icons.auto_awesome_rounded),
+              label: const Text(
+                '메뉴 추천받기',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryOrange,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 17),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                elevation: 0,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResultBody() {
+    final menu = _recommendedMenu;
+
+    return SingleChildScrollView(
+      child: ResponsiveContentContainer(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppTheme.cardBackground,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: menu != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: menu.category == '집밥'
+                            ? AppTheme.primaryOrange.withValues(alpha: 0.12)
+                            : AppTheme.deliveryBlue.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        menu.category == '집밥' ? '오늘의 집밥 추천' : '오늘의 배달 추천',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: menu.category == '집밥'
+                              ? AppTheme.primaryOrange
+                              : AppTheme.deliveryBlue,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    MenuImageView(
+                      imagePath: menu.imagePath,
+                      category: menu.category,
+                      width: double.infinity,
+                      height: 200,
+                      borderRadius: 16,
+                      imageKey: const Key('recommended-menu-image'),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      menu.name,
+                      key: const Key('recommended-menu-name'),
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        color: AppTheme.textPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    _buildTopMetaBadges(menu),
+                    if (_lastOutcome?.allergyNotice != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        key: const Key('allergy-safety-notice'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.allergyRed.withValues(alpha: 0.07),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppTheme.allergyRed.withValues(alpha: 0.30),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.warning_amber_rounded,
+                              size: 16,
+                              color: AppTheme.allergyRed,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _lastOutcome!.allergyNotice!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  height: 1.4,
+                                  color: AppTheme.allergyRed,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Divider(color: Colors.black12),
+                    ),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppTheme.background,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: _buildVisualizedContent(menu),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _isLoading ? null : _resetSelection,
+                            icon: const Icon(
+                              Icons.refresh,
+                              color: AppTheme.textSecondary,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              '처음으로',
+                              style: TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              side: const BorderSide(color: Colors.black12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            key: const Key('reroll-menu-button'),
+                            onPressed: _isLoading
+                                ? null
+                                : () => _recommendMenu(),
+                            icon: const Icon(Icons.casino_outlined, size: 18),
+                            label: const Text(
+                              '다른 메뉴',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primaryOrange,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 0,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton.icon(
+                            key: const Key('record-meal-button'),
+                            onPressed: _isLoading
+                                ? null
+                                : _confirmAndSaveMealRecord,
+                            icon: const Icon(
+                              Icons.edit_calendar_rounded,
+                              color: AppTheme.successGreen,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              '식사 기록',
+                              style: TextStyle(
+                                color: AppTheme.successGreen,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              backgroundColor: AppTheme.successGreen.withValues(
+                                alpha: 0.12,
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextButton.icon(
+                            key: const Key('share-result-button'),
+                            onPressed: null,
+                            icon: const Icon(Icons.ios_share, size: 18),
+                            label: const Text(
+                              '결과 공유 (준비 중)',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            style: TextButton.styleFrom(
+                              backgroundColor: Colors.grey.shade200,
+                              foregroundColor: Colors.grey.shade600,
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
+              : _buildEmptyRecommendationView(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.restaurant_rounded,
+              color: AppTheme.primaryOrange,
+              size: 22,
+            ),
+            SizedBox(width: 8),
+            Text(
+              '뭐 먹지?',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            key: const Key('appbar-calendar-button'),
+            icon: const Icon(
+              Icons.calendar_month_rounded,
+              color: AppTheme.textPrimary,
+            ),
+            onPressed: _openCalendarScreen,
+            tooltip: '식사 기록 캘린더',
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: _isLoading
+          ? Center(
+              child: ResponsiveContentContainer(child: _buildLoadingCard()),
+            )
+          : (!_hasSearched ? _buildHomeBody() : _buildResultBody()),
+    );
+  }
+}
